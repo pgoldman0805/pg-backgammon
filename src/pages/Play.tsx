@@ -39,7 +39,7 @@ import {
   writeMoveSeconds,
   writePlayerName,
 } from '../remote/playerPrefs';
-import { clearSeat, writeSeat } from '../remote/seats';
+import { clearSeat, readSeat, writeSeat } from '../remote/seats';
 import {
   canDouble,
   canTakeback,
@@ -601,8 +601,19 @@ export function Play({
     setStep('choose');
   };
 
-  /** The newest in-progress match on offer to pick back up (reload safety). */
-  const resumeCandidate = persistence.resumable[0] ?? null;
+  /**
+   * The newest in-progress match on offer to pick back up (reload safety). An
+   * online match counts only while this device still holds its seat: after
+   * Leave, Remove or Cancel the row stays (reviewable in Analyze) but there
+   * is no room to return to.
+   */
+  const resumeCandidate =
+    persistence.resumable.find(
+      (row) =>
+        row.config.mode !== 'remote' ||
+        (typeof row.config.roomId === 'string' &&
+          readSeat(row.config.roomId) !== null),
+    ) ?? null;
 
   // A remote row resumes by returning to its room, never into a local board.
   const remoteResume =

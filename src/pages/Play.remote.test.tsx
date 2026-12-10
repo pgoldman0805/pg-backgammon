@@ -590,6 +590,7 @@ describe('resuming and expiry', () => {
   it('the resume prompt sends a remote row back to its room URL', async () => {
     const storage = createMemoryStorage();
     await storage.put(remoteRow('abc123'));
+    writeSeat('abc123', { side: 'white', token: 'ab'.repeat(16) });
     renderPage(storage);
     expect(
       await screen.findByText(
@@ -601,6 +602,42 @@ describe('resuming and expiry', () => {
     );
     expect(screen.getByTestId('path')).toHaveTextContent('/play/abc123');
     expect(screen.queryByRole('button', { name: 'Resume match' })).toBeNull();
+  });
+
+  it('the resume prompt skips an online match whose seat this device no longer holds', async () => {
+    const storage = createMemoryStorage();
+    await storage.put(remoteRow('abc123'));
+    renderPage(storage);
+    expect(
+      await screen.findByRole('button', { name: 'Player vs computer' }),
+    ).toBeInTheDocument();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.queryByText(/An online match is waiting/)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Return to online match' }),
+    ).toBeNull();
+  });
+
+  it('… and offers the next match that can be resumed instead', async () => {
+    const storage = createMemoryStorage();
+    await storage.put(remoteRow('abc123'));
+    await storage.put(
+      snapshotMatch({
+        id: 'local-row',
+        config: { mode: 'computer', difficulty: 'beginner', length: 1 },
+        match: startMatch(1, scriptedDice(6, 3)),
+        createdAt: 500,
+        updatedAt: 1_000,
+      }),
+    );
+    renderPage(storage);
+    expect(
+      await screen.findByRole('button', { name: 'Resume match' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/A match is waiting: 1-point match/)).toBeVisible();
+    expect(screen.queryByText(/An online match is waiting/)).toBeNull();
   });
 
   it('a returning seat whose room expired offers Review and Discard', async () => {

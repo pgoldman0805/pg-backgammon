@@ -3,6 +3,7 @@
  * forfeit, and the tiered expiry (unjoined invite, game in progress).
  */
 
+import type { Die } from '../rules';
 import { scriptedDice } from '../test/dice';
 import type { Presence, ServerMessage } from './protocol';
 import {
@@ -317,7 +318,7 @@ describe('tiered expiry', () => {
 });
 
 describe('alarm re-arm', () => {
-  const movement = (from: number, die: number) =>
+  const movement = (from: number, die: Die) =>
     ({ type: 'act', action: { type: 'movement', from, die } }) as const;
   /** White plays out the opening turn (6-3) at `at`; Black is then on roll. */
   function afterWhiteTurn(room: RoomState, at = NOW) {
