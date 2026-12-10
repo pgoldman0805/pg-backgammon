@@ -192,6 +192,17 @@ describe('SetupCard setup step', () => {
     );
   });
 
+  it('keeps a stale create error and busy flag out of the other modes', () => {
+    renderCard({
+      step: 'setup',
+      setup: { ...base, mode: 'computer' },
+      startError: true,
+      starting: true,
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start match' })).toBeEnabled();
+  });
+
   it('Start calls back once', () => {
     const props = renderCard({ step: 'setup', setup: base });
     fireEvent.click(screen.getByRole('button', { name: 'Start match' }));

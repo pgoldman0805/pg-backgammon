@@ -1117,6 +1117,17 @@
     min-height: 44px;
   }
 
+  /* The chooser's longest label wraps on narrow phones; equal heights keep
+     the three choices identical. */
+  .play-button--mode {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.6rem;
+    padding: 0.6rem 0.75rem;
+    font-size: 1rem;
+  }
+
   .difficulty-pill {
     display: inline-flex;
     align-items: center;

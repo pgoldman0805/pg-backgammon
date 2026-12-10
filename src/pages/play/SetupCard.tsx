@@ -116,7 +116,11 @@ function Setup({
   onRetryEngine,
 }: SetupCardProps) {
   const money = setup.gameType === 'money';
-  const remoteBlocked = setup.mode === 'remote' && money;
+  const remote = setup.mode === 'remote';
+  const remoteBlocked = remote && money;
+  // Creating a room is remote-only; its busy flag and error stay there.
+  const busy = remote && starting;
+  const showError = remote && startError;
   return (
     <>
       <div className="setup-step-head">
@@ -172,12 +176,12 @@ function Setup({
       <button
         type="button"
         className="play-button play-button--primary"
-        disabled={starting || remoteBlocked}
+        disabled={busy || remoteBlocked}
         onClick={onStart}
       >
         {START_LABEL[setup.mode]}
       </button>
-      {startError && (
+      {showError && (
         <p className="dialog-note" role="alert">
           Couldn't create the game. Check your connection and try again.
         </p>

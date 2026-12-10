@@ -111,6 +111,39 @@ describe('createAutoAnalysis', () => {
     auto.dispose();
   });
 
+  it('still persists the match analysis when disposed right after match end', async () => {
+    // The Play page swaps its store on "Change mode" after a match; the
+    // analysis already queued for the finished match must still land.
+    const store = createPlayStore({ match: aboutToFinish(1) });
+    const storage = createMemoryStorage();
+    const auto = createAutoAnalysis({
+      store,
+      storage,
+      analyzer: spiedAnalyzer(),
+      sleep: immediate,
+    });
+
+    store.dispatch({ type: 'movement', from: 1, die: 1 });
+    store.dispatch({ type: 'commit' });
+    const finished = store.getState().match;
+    if (finished) {
+      await storage.put(
+        snapshotMatch({
+          id: 'row-1',
+          config: { length: 1, mode: 'hotseat' },
+          match: finished,
+          createdAt: 1,
+          updatedAt: 2,
+        }),
+      );
+    }
+    auto.dispose();
+    await auto.settled();
+
+    const row = await storage.get('row-1');
+    expect(isMatchAnalysis(row?.analysis)).toBe(true);
+  });
+
   it('retries until the persister has flushed the finished row', async () => {
     const store = createPlayStore({ match: aboutToFinish(1) });
     const storage = createMemoryStorage();

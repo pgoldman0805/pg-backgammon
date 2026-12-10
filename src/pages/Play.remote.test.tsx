@@ -469,6 +469,19 @@ describe('creating a room from the setup card', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/');
     expect(screen.getByRole('button', ONLINE)).toBeEnabled();
   });
+
+  it('a failed create is forgotten once the mode changes', async () => {
+    renderSetup(fakeApi());
+    chooseMode('remote');
+    fireEvent.click(screen.getByRole('button', ONLINE));
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Change mode' }));
+    chooseMode('computer');
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Change mode' }));
+    chooseMode('remote');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });
 
 describe('opening a room by URL', () => {

@@ -121,9 +121,10 @@ export function createAutoAnalysis(options: AutoAnalysisOptions): AutoAnalysis {
         const analysis = await analyzer.analyzeMatch(record, {
           priority: 'background',
         });
-        if (!disposed) {
-          await persistOntoRow(storage, record, analysis, sleep);
-        }
+        // Even after dispose: the page may have moved on ("Change mode",
+        // navigating away) while the match it finished still deserves its
+        // analysis. Writing onto a finished row is idempotent.
+        await persistOntoRow(storage, record, analysis, sleep);
       });
     }
   }

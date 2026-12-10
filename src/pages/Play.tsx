@@ -589,8 +589,14 @@ export function Play({
   };
 
   const chooseMode = (mode: PlayMode): void => {
+    setCreateError(false);
     setSetup((current) => ({ ...current, mode }));
     setStep('setup');
+  };
+
+  const changeMode = (): void => {
+    setCreateError(false);
+    setStep('choose');
   };
 
   /** After a finished match: drop it and offer the chooser again. */
@@ -944,7 +950,7 @@ export function Play({
               step={step}
               setup={setup}
               onChooseMode={chooseMode}
-              onChangeMode={() => setStep('choose')}
+              onChangeMode={changeMode}
               onChangeSetup={applySetup}
               onStart={() => {
                 if (setup.mode === 'remote') {
