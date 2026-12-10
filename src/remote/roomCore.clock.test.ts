@@ -13,6 +13,8 @@ import {
   WAITING_TTL_MS,
 } from './protocol';
 import {
+  alarmAfter,
+  cancelRoom,
   createRoom,
   expireTurn,
   expiryAt,
@@ -311,5 +313,73 @@ describe('tiered expiry', () => {
   it('removes a forfeited game 24 hours after it ended', () => {
     const done = expireTurn(seated(30), NOW + 40_000, both)?.room as RoomState;
     expect(expiryAt(done)).toBe(NOW + 40_000 + FINISHED_TTL_MS);
+  });
+});
+
+describe('alarm re-arm', () => {
+  const movement = (from: number, die: number) =>
+    ({ type: 'act', action: { type: 'movement', from, die } }) as const;
+  /** White plays out the opening turn (6-3) at `at`; Black is then on roll. */
+  function afterWhiteTurn(room: RoomState, at = NOW) {
+    let next = room;
+    for (const message of [
+      movement(24, 6),
+      movement(13, 3),
+      { type: 'act', action: { type: 'commit' } } as const,
+    ]) {
+      next = send(next, 'white', message, at).room;
+    }
+    return next;
+  }
+
+  it('is not needed for hello, resync or a rejected action', () => {
+    const room = seated(30);
+    for (const message of [
+      { type: 'hello', version: 1, name: 'A' },
+      { type: 'resync' },
+      { type: 'act', action: { type: 'roll' } },
+    ] as const) {
+      expect(alarmAfter(room, send(room, 'white', message).room)).toBeNull();
+    }
+  });
+
+  it('is not needed for a move inside the same turn', () => {
+    const room = seated(30);
+    const moved = send(room, 'white', movement(24, 6), NOW + 1000).room;
+    expect(alarmAfter(room, moved)).toBeNull();
+  });
+
+  it('is needed when the turn passes, at the new deadline plus grace', () => {
+    const room = seated(30);
+    const passed = afterWhiteTurn(room, NOW + 10_000);
+    expect(alarmAfter(room, passed)).toBe(
+      NOW + 10_000 + 30_000 + MOVE_GRACE_MS,
+    );
+  });
+
+  it('is not needed for an accepted action in an untimed room', () => {
+    const room = seated(0);
+    expect(alarmAfter(room, afterWhiteTurn(room, NOW + 10_000))).toBeNull();
+  });
+
+  it('is needed on join, cancel and forfeit', () => {
+    const waiting = createRoom('r1', { length: 5, moveSeconds: 30 }, 'w', NOW);
+    const joined = joinRoom(waiting, 'b', scriptedDice(6, 3), NOW);
+    if ('error' in joined) {
+      throw new Error(joined.error);
+    }
+    expect(alarmAfter(waiting, joined.room)).toBe(NOW + 30_000 + MOVE_GRACE_MS);
+    const cancelled = cancelRoom(joined.room, 'white', NOW + 5000, both);
+    expect(alarmAfter(joined.room, cancelled?.room as RoomState)).toBe(
+      NOW + 5000 + FINISHED_TTL_MS,
+    );
+    const forfeited = expireTurn(
+      joined.room,
+      NOW + 30_000 + MOVE_GRACE_MS,
+      both,
+    );
+    expect(alarmAfter(joined.room, forfeited?.room as RoomState)).toBe(
+      NOW + 30_000 + MOVE_GRACE_MS + FINISHED_TTL_MS,
+    );
   });
 });

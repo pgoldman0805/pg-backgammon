@@ -454,3 +454,18 @@ export function wakeAt(room: RoomState): number {
     ? expiryAt(room)
     : Math.min(deadline + MOVE_GRACE_MS, expiryAt(room));
 }
+
+/**
+ * When the room's alarm must be re-armed after a step: the new wake time if
+ * the turn deadline or the room status changed, else null. Every `setAlarm`
+ * is a billed row write, so hello, resync, rejected actions, refused cancels
+ * and moves inside one turn never re-arm; an untimed room's expiry is
+ * rescheduled by the alarm handler itself when it fires and finds the room
+ * still active.
+ */
+export function alarmAfter(before: RoomState, after: RoomState): number | null {
+  const changed =
+    (after.deadline ?? null) !== (before.deadline ?? null) ||
+    after.status !== before.status;
+  return changed ? wakeAt(after) : null;
+}

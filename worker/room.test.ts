@@ -87,6 +87,35 @@ async function connect(roomId: string, seat: string): Promise<Client> {
   };
 }
 
+/**
+ * Count `setAlarm` calls on a room's live storage from now on (each one is a
+ * billed row write). The wrapper is an own property on the storage object,
+ * so it survives until the object is evicted.
+ */
+async function countAlarms(
+  stub: DurableObjectStub,
+): Promise<() => Promise<number>> {
+  type Counted = {
+    setAlarm: (at: number) => Promise<void>;
+    alarmCalls?: number;
+  };
+  await runInDurableObject(stub, (_instance, state) => {
+    const storage = state.storage as unknown as Counted;
+    const original = storage.setAlarm.bind(state.storage);
+    storage.alarmCalls = 0;
+    storage.setAlarm = (at) => {
+      storage.alarmCalls = (storage.alarmCalls ?? 0) + 1;
+      return original(at);
+    };
+  });
+  return () =>
+    runInDurableObject(
+      stub,
+      (_instance, state) =>
+        (state.storage as unknown as Counted).alarmCalls ?? 0,
+    );
+}
+
 describe('the room Worker and Durable Object', () => {
   it('creates a room and reports it waiting', async () => {
     const created = await createRoom(3);
@@ -312,6 +341,72 @@ describe('move clock and names in the Durable Object', () => {
     );
     expect(deadline).toBeGreaterThan(Date.now());
     expect(alarm).toBe((deadline ?? 0) + MOVE_GRACE_MS);
+  });
+
+  it('never re-arms the alarm for hello, resync or a refused cancel', async () => {
+    const { roomId, seatToken } = await createRoom(1, { moveSeconds: 15 });
+    await join(roomId);
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(roomId));
+    const alarms = await countAlarms(stub);
+
+    const white = await connect(roomId, seatToken);
+    white.send({ type: 'hello', version: PROTOCOL_VERSION, name: 'Alice' });
+    await white.next((m) => m.type === 'snapshot');
+    white.send({ type: 'resync' });
+    await white.next((m) => m.type === 'snapshot');
+    white.send({ type: 'act', action: { type: 'start', length: 1 } });
+    await white.next((m) => m.type === 'rejected');
+    const refused = await SELF.fetch(`${ORIGIN}/api/rooms/${roomId}/cancel`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ seatToken: 'f'.repeat(32) }),
+    });
+    expect(refused.status).toBe(403);
+    expect(await alarms()).toBe(0);
+    white.ws.close(1000);
+  });
+
+  it('re-arms the alarm once per turn change, at the deadline plus grace', async () => {
+    const created = await createRoom(1, { moveSeconds: 15 });
+    const joined: JoinRoomResponse = await (await join(created.roomId)).json();
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(created.roomId));
+    const alarms = await countAlarms(stub);
+    const read = () =>
+      runInDurableObject(stub, async (_instance, state) => ({
+        alarm: await state.storage.getAlarm(),
+        room: await state.storage.get<RoomState>('room'),
+      }));
+    const white = await connect(created.roomId, created.seatToken);
+    const black = await connect(created.roomId, joined.seatToken);
+    white.send({ type: 'hello', version: PROTOCOL_VERSION });
+    black.send({ type: 'hello', version: PROTOCOL_VERSION });
+    const snapshot = await white.next((m) => m.type === 'snapshot');
+    await black.next((m) => m.type === 'snapshot');
+    if (snapshot.type !== 'snapshot' || !snapshot.match) {
+      throw new Error('expected a playing snapshot');
+    }
+    const owner = decisionOwner(snapshot.match);
+    const actor = owner === 'white' ? white : black;
+    // Play the opening turn out: every movement, then commit.
+    let game = snapshot.match.game;
+    let seq = snapshot.seq;
+    while (game.turn && movableOrigins(game).length > 0) {
+      const from = movableOrigins(game)[0];
+      const { die } = destinationsFrom(game, from)[0];
+      actor.send({ type: 'act', action: { type: 'movement', from, die } });
+      await actor.next((m) => m.type === 'applied' && m.seq === seq + 1);
+      seq += 1;
+      // A movement inside the turn is a put, never a setAlarm.
+      expect(await alarms()).toBe(0);
+      game = (await read()).room?.match?.game ?? game;
+    }
+    actor.send({ type: 'act', action: { type: 'commit' } });
+    await actor.next((m) => m.type === 'applied' && m.seq === seq + 1);
+    const after = await read();
+    expect(await alarms()).toBe(1);
+    expect(after.alarm).toBe((after.room?.deadline ?? 0) + MOVE_GRACE_MS);
+    white.ws.close(1000);
+    black.ws.close(1000);
   });
 
   it('forfeits the mover when the alarm fires past the deadline', async () => {

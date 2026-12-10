@@ -4,9 +4,13 @@
  * One object per room id holds the room record under the storage key 'room'.
  * All room logic lives in the host (src/remote/roomHost.ts); this class only
  * loads and persists the record, adapts hibernatable WebSockets to sinks, and
- * schedules the expiry alarm. An unknown or expired room answers 404 (a
- * WebSocket upgrade is accepted and closed with CLOSE_EXPIRED instead) and
- * never gains a record.
+ * schedules the alarm. An unknown or expired room answers 404 (a WebSocket
+ * upgrade is accepted and closed with CLOSE_EXPIRED instead) and never gains
+ * a record.
+ *
+ * The alarm is a billed row write, so it is set on creation, by the alarm
+ * handler itself, and otherwise only when a step moved the turn deadline or
+ * changed the room status (roomCore's `alarmAfter`): never per message.
  */
 
 import { DurableObject } from 'cloudflare:workers';
@@ -17,6 +21,7 @@ import {
   type Side,
 } from '../src/remote/protocol';
 import {
+  alarmAfter,
   createRoom,
   isExpired,
   type RoomState,
@@ -106,8 +111,9 @@ export class RoomObject extends DurableObject<Env> {
     }
     const raw =
       typeof message === 'string' ? message : new TextDecoder().decode(message);
+    const before = host.room;
     await host.message(sink, raw);
-    await this.ctx.storage.setAlarm(wakeAt(host.room));
+    await this.rearm(before, host.room);
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
@@ -140,6 +146,14 @@ export class RoomObject extends DurableObject<Env> {
     await this.ctx.storage.deleteAll();
     this.host = null;
     this.sinks.clear();
+  }
+
+  /** Re-arm the alarm only when the step changed the room's schedule. */
+  private async rearm(before: RoomState, after: RoomState): Promise<void> {
+    const at = alarmAfter(before, after);
+    if (at !== null) {
+      await this.ctx.storage.setAlarm(at);
+    }
   }
 
   private makeHost(room: RoomState): RoomHost {
@@ -191,8 +205,9 @@ export class RoomObject extends DurableObject<Env> {
       return json({ error: 'forbidden' }, 403);
     }
     try {
+      const before = host.room;
       const result = await host.cancel(token);
-      await this.ctx.storage.setAlarm(wakeAt(host.room));
+      await this.rearm(before, host.room);
       if (result === 'bad-token') {
         return json({ error: 'forbidden' }, 403);
       }
@@ -206,6 +221,7 @@ export class RoomObject extends DurableObject<Env> {
 
   private async join(host: RoomHost): Promise<Response> {
     let result: Awaited<ReturnType<RoomHost['join']>>;
+    const before = host.room;
     try {
       result = await host.join(newSeatToken());
     } catch {
@@ -216,7 +232,7 @@ export class RoomObject extends DurableObject<Env> {
         ? json({ error: 'full' }, 409)
         : json({ error: 'not-found' }, 404);
     }
-    await this.ctx.storage.setAlarm(wakeAt(host.room));
+    await this.rearm(before, host.room);
     return json(result);
   }
 
