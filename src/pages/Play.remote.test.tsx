@@ -33,6 +33,7 @@ import {
   snapshotMatch,
 } from '../storage';
 import { scriptedDice } from '../test/dice';
+import { chooseMode } from '../test/setupCard';
 import { Play } from './Play';
 import { initialSetup } from './play/playFormat';
 
@@ -427,9 +428,9 @@ describe('creating a room from the setup card', () => {
     );
   }
 
-  const ONLINE = { name: 'Play a friend online' };
+  const ONLINE = { name: 'Create online game' };
 
-  it('Play a friend online creates a room, stores the White seat and navigates', async () => {
+  it('Create online game creates a room, stores the White seat and navigates', async () => {
     const token = 'a'.repeat(32);
     const api = {
       ...fakeApi(),
@@ -442,6 +443,7 @@ describe('creating a room from the setup card', () => {
       ),
     };
     renderSetup(api);
+    chooseMode('remote');
     fireEvent.click(screen.getByRole('button', ONLINE));
     await waitFor(() =>
       expect(screen.getByTestId('path')).toHaveTextContent('/play/abc123'),
@@ -452,12 +454,14 @@ describe('creating a room from the setup card', () => {
 
   it('the online button is disabled for a money session', () => {
     renderSetup(fakeApi(), 'money');
+    chooseMode('remote');
     expect(screen.getByRole('button', ONLINE)).toBeDisabled();
     expect(screen.getByText('Online play is match play only.')).toBeVisible();
   });
 
   it('a failed create shows the retry note and stays on the setup card', async () => {
     renderSetup(fakeApi());
+    chooseMode('remote');
     fireEvent.click(screen.getByRole('button', ONLINE));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't create the game. Check your connection and try again.",

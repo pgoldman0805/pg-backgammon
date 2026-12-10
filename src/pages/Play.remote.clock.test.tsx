@@ -26,6 +26,7 @@ import { createRemoteSession } from '../remote/session';
 import { createLoopback, type Loopback } from '../remote/testing/loopback';
 import { createMemoryStorage } from '../storage';
 import { scriptedDice } from '../test/dice';
+import { chooseMode, clickStart } from '../test/setupCard';
 import { Play } from './Play';
 import { initialSetup } from './play/playFormat';
 
@@ -184,6 +185,7 @@ describe('the setup card', () => {
 
   it('offers a move timer defaulting to 30 seconds', () => {
     renderSetup(fakeApi());
+    chooseMode('remote');
     const select = screen.getByRole('combobox', { name: 'Time per turn' });
     expect(select).toHaveValue('30');
     expect(
@@ -208,12 +210,11 @@ describe('the setup card', () => {
       }),
     );
     renderSetup(fakeApi({ createRoom }));
+    chooseMode('remote');
     fireEvent.change(screen.getByRole('combobox', { name: 'Time per turn' }), {
       target: { value: '60' },
     });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Play a friend online' }),
-    );
+    clickStart('remote');
     await waitFor(() => expect(createRoom).toHaveBeenCalledWith(5, 60));
     expect(readMoveSeconds()).toBe(60);
   });
@@ -227,17 +228,17 @@ describe('the setup card', () => {
       }),
     );
     renderSetup(fakeApi({ createRoom }));
+    chooseMode('remote');
     fireEvent.change(screen.getByRole('combobox', { name: 'Time per turn' }), {
       target: { value: '0' },
     });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Play a friend online' }),
-    );
+    clickStart('remote');
     await waitFor(() => expect(createRoom).toHaveBeenCalledWith(5, 0));
   });
 
   it('remembers the name typed for online games', () => {
     renderSetup(fakeApi());
+    chooseMode('remote');
     const input = screen.getByRole('textbox', { name: 'Your name' });
     expect(input).toHaveAttribute('maxlength', '20');
     fireEvent.change(input, { target: { value: 'Alice' } });

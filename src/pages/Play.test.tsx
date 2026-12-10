@@ -31,6 +31,7 @@ import {
   manualLoadEngine,
   scriptedCubeEngine,
 } from '../test/engine';
+import { chooseMode, clickStart, startMatch } from '../test/setupCard';
 import { GLOSSARY } from '../ui/glossary';
 import { Play, type PlayProps } from './Play';
 
@@ -92,9 +93,54 @@ describe('match setup', () => {
     expect(hint).toHaveClass('rotate-hint');
   });
 
+  it('opens on the mode chooser with the three ways to play', () => {
+    renderPlay({ dice: scriptedDice() });
+    const names = screen
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+      .filter((t) => t?.startsWith('Player vs'));
+    expect(names).toEqual([
+      'Player vs computer',
+      'Player vs player (over the board)',
+      'Player vs player (remote)',
+    ]);
+    // Nothing mode-specific yet: no difficulty, no length, no tutor.
+    expect(screen.queryByRole('radio', { name: 'Beginner' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Match length' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Tutor mode' })).toBeNull();
+  });
+
+  it('shows difficulty only after choosing the computer, and keeps it out of over-the-board play', () => {
+    renderPlay({ dice: scriptedDice() });
+    chooseMode('hotseat');
+    expect(screen.queryByRole('radio', { name: 'Beginner' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Tutor mode' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start match' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Change mode' }));
+    chooseMode('computer');
+    expect(screen.getByRole('radio', { name: 'Beginner' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('switch', { name: 'Tutor mode' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the match length across Change mode', () => {
+    renderPlay({ dice: scriptedDice() });
+    chooseMode('computer');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Match length' }), {
+      target: { value: '5' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Change mode' }));
+    chooseMode('hotseat');
+    expect(screen.getByRole('combobox', { name: 'Match length' })).toHaveValue(
+      '5',
+    );
+  });
+
   it('offers the five difficulties with Beginner preselected for a newcomer', () => {
     // Ticket 33: a first-time user is started gently on the Beginner opponent.
     renderPlay({ dice: scriptedDice() });
+    chooseMode('computer');
 
     for (const label of [
       'Beginner',
@@ -108,10 +154,7 @@ describe('match setup', () => {
     expect(screen.getByRole('radio', { name: 'Beginner' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Casual' })).not.toBeChecked();
     expect(
-      screen.getByRole('button', { name: 'Play as White' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Hot-seat match' }),
+      screen.getByRole('button', { name: 'Start match' }),
     ).toBeInTheDocument();
   });
 
@@ -120,13 +163,14 @@ describe('match setup', () => {
     // 7-point marathon a beginner does not yet understand.
     const user = userEvent.setup();
     const store = renderPlay({ dice: scriptedDice(6, 3) });
+    chooseMode('computer');
 
     const picker = screen.getByRole('combobox', { name: 'Match length' });
     expect(picker).toHaveValue('1');
     expect(picker.querySelectorAll('option')).toHaveLength(25);
 
     await user.selectOptions(picker, '5');
-    await user.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
     expect(store.getState().match?.length).toBe(5);
     expect(screen.getByText('5-point match')).toBeInTheDocument();
   });
@@ -134,6 +178,7 @@ describe('match setup', () => {
   it('starts an unlimited money session when the money game type is chosen', async () => {
     const user = userEvent.setup();
     const store = renderPlay({ dice: scriptedDice(6, 3) });
+    chooseMode('computer');
 
     // Choosing money play drops the match-length picker — a money session has
     // no target.
@@ -142,7 +187,7 @@ describe('match setup', () => {
       screen.queryByRole('combobox', { name: 'Match length' }),
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
     expect(store.getState().match?.money).toBe(true);
     expect(screen.getByText(/Money play/)).toBeInTheDocument();
     expect(screen.queryByText(/-point match/)).not.toBeInTheDocument();
@@ -151,6 +196,7 @@ describe('match setup', () => {
   it('remembers the picked difficulty', async () => {
     const user = userEvent.setup();
     renderPlay({ dice: scriptedDice() });
+    chooseMode('computer');
 
     await user.click(screen.getByRole('radio', { name: 'Expert' }));
     expect(screen.getByRole('radio', { name: 'Expert' })).toBeChecked();
@@ -164,6 +210,7 @@ describe('match setup', () => {
     localStorage.setItem('pg-backgammon.difficulty', 'intermediate');
     localStorage.setItem('pg-backgammon.match-length', '9');
     renderPlay({ dice: scriptedDice() });
+    chooseMode('computer');
 
     expect(screen.getByRole('radio', { name: 'Intermediate' })).toBeChecked();
     expect(screen.getByRole('combobox', { name: 'Match length' })).toHaveValue(
@@ -174,6 +221,7 @@ describe('match setup', () => {
   it('remembers a choice across mounts once the user changes a picker', async () => {
     const user = userEvent.setup();
     renderPlay({ dice: scriptedDice() });
+    chooseMode('computer');
 
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Match length' }),
@@ -185,6 +233,7 @@ describe('match setup', () => {
     // player's own choice rather than Beginner + 1-point.
     cleanup();
     renderPlay({ dice: scriptedDice() });
+    chooseMode('computer');
     expect(screen.getByRole('radio', { name: 'Expert' })).toBeChecked();
     expect(screen.getByRole('combobox', { name: 'Match length' })).toHaveValue(
       '5',
@@ -273,7 +322,7 @@ describe('the cube in a hot-seat match', () => {
     const store = renderHotSeat({
       dice: scriptedDice(6, 3, ...laterRolls),
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
     fireEvent.click(screen.getByRole('button', { name: 'Move from point 24' }));
     fireEvent.click(screen.getByRole('button', { name: 'Move to point 18' }));
     fireEvent.click(screen.getByRole('button', { name: 'Move from point 13' }));
@@ -346,7 +395,7 @@ describe('playing the computer at the cube', () => {
         defaultSetup: { mode: 'computer', difficulty: 'casual', length: 7 },
       },
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    startMatch('computer');
     fireEvent.click(screen.getByRole('button', { name: 'Move from point 24' }));
     fireEvent.click(screen.getByRole('button', { name: 'Move to point 18' }));
     fireEvent.click(screen.getByRole('button', { name: 'Move from point 13' }));
@@ -420,7 +469,7 @@ describe('resignation against the computer', () => {
         defaultSetup: { mode: 'computer', difficulty: 'casual', length: 7 },
       },
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    startMatch('computer');
 
     fireEvent.click(screen.getByRole('button', { name: 'Resign…' }));
     fireEvent.click(screen.getByRole('button', { name: 'Single — 1 point' }));
@@ -444,7 +493,7 @@ describe('resignation against the computer', () => {
         defaultSetup: { mode: 'computer', difficulty: 'casual', length: 7 },
       },
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    startMatch('computer');
 
     fireEvent.click(screen.getByRole('button', { name: 'Resign…' }));
     fireEvent.click(screen.getByRole('button', { name: 'Single — 1 point' }));
@@ -462,7 +511,7 @@ describe('resignation against the computer', () => {
 
   it('an incoming resignation is an accept-or-decline decision (hot-seat)', () => {
     renderHotSeat({ dice: scriptedDice(6, 3) });
-    fireEvent.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
 
     // White resigns; the decision passes to Black's seat.
     fireEvent.click(screen.getByRole('button', { name: 'Resign…' }));
@@ -480,7 +529,7 @@ describe('resignation against the computer', () => {
 
   it('the resignation picker can be cancelled', () => {
     renderHotSeat({ dice: scriptedDice(6, 3) });
-    fireEvent.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
 
     fireEvent.click(screen.getByRole('button', { name: 'Resign…' }));
     expect(
@@ -569,6 +618,26 @@ describe('between games and at the match end', () => {
       'White to play 4 and 2.',
     );
   });
+
+  it('Change mode after a match clears it and returns to the chooser', async () => {
+    winWhiteGame({ score: { white: 6, black: 3 }, crawford: true });
+    expect(
+      screen.getAllByText('White wins the match 7–3').length,
+    ).toBeGreaterThan(0);
+    // An over-the-board match ended: no difficulty picker on its summary.
+    expect(screen.queryByRole('radio', { name: 'Beginner' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change mode' }));
+    expect(
+      screen.getByRole('button', { name: 'Player vs computer' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('White wins the match 7–3')).toBeNull();
+    // No match: the status line is empty and the board is the start position.
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toBeEmptyDOMElement(),
+    );
+    expect(screen.getByLabelText('White pip count')).toHaveTextContent('167');
+  });
 });
 
 describe('playing against the computer', () => {
@@ -580,7 +649,7 @@ describe('playing against the computer', () => {
       { defaultSetup: { mode: 'computer', difficulty: 'casual', length: 7 } },
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    startMatch('computer');
     fireEvent.click(screen.getByRole('button', { name: 'Move from point 24' }));
     fireEvent.click(screen.getByRole('button', { name: 'Move to point 18' }));
     fireEvent.click(screen.getByRole('button', { name: 'Move from point 13' }));
@@ -609,7 +678,7 @@ describe('playing against the computer', () => {
       },
     );
 
-    await user.click(screen.getByRole('button', { name: 'Play as White' }));
+    startMatch('computer');
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent(
         'Black is thinking…',
@@ -637,15 +706,17 @@ describe('playing against the computer', () => {
   it('labels Black with the chosen difficulty', async () => {
     const user = userEvent.setup();
     renderPlay({ dice: scriptedDice(6, 3, 5, 2) });
+    chooseMode('computer');
 
     await user.click(screen.getByRole('radio', { name: 'Expert' }));
-    await user.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
     expect(screen.getByText('Expert')).toBeInTheDocument();
   });
 
   it('surfaces the engine loading state until the load finishes', async () => {
     const engine = manualLoadEngine();
     renderPlay({ dice: scriptedDice(6, 3, 5, 2) }, { engine });
+    chooseMode('computer');
 
     expect(await screen.findByText('Engine loading…')).toBeInTheDocument();
 
@@ -659,6 +730,7 @@ describe('playing against the computer', () => {
     const engine = manualLoadEngine();
     const user = userEvent.setup();
     renderPlay({ dice: scriptedDice(6, 3, 5, 2) }, { engine });
+    chooseMode('computer');
 
     // A stuck load must not strand the player with no escape.
     expect(await screen.findByText('Engine loading…')).toBeInTheDocument();
@@ -676,6 +748,7 @@ describe('playing against the computer', () => {
     const engine = manualLoadEngine();
     const user = userEvent.setup();
     renderPlay({ dice: scriptedDice(6, 3, 5, 2) }, { engine });
+    chooseMode('computer');
 
     act(() => engine.finishLoading('error'));
     expect(
@@ -715,8 +788,9 @@ describe('playing against the computer', () => {
         defaultSetup: { mode: 'computer', difficulty: 'casual', length: 7 },
       },
     );
+    chooseMode('computer');
 
-    await user.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
     expect(
       await screen.findByText('The computer could not move.'),
     ).toBeInTheDocument();
@@ -727,11 +801,12 @@ describe('playing against the computer', () => {
 
   it('plays a complete 1-point match against the computer through the UI', async () => {
     renderPlay({ dice: createSeededDice(7) });
+    chooseMode('computer');
     fireEvent.click(screen.getByRole('combobox', { name: 'Match length' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Match length' }), {
       target: { value: '1' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
 
     for (let i = 0; i < 4000; i++) {
       if (screen.queryAllByText(/wins the match/).length > 0) {
@@ -787,7 +862,7 @@ describe('click-to-move (hot-seat)', () => {
     const user = userEvent.setup();
     renderHotSeat({ dice: scriptedDice(6, 3, 5, 2) });
 
-    await user.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
     expect(screen.getByRole('status')).toHaveTextContent(
       'White to play 6 and 3.',
     );
@@ -829,7 +904,7 @@ describe('click-to-move (hot-seat)', () => {
   it('toggles the highlights off when the origin is clicked again', async () => {
     const user = userEvent.setup();
     renderHotSeat({ dice: scriptedDice(6, 3) });
-    await user.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
 
     const origin = screen.getByRole('button', { name: 'Move from point 24' });
     await user.click(origin);
@@ -846,7 +921,7 @@ describe('click-to-move (hot-seat)', () => {
   it('undo restores the position within the turn', async () => {
     const user = userEvent.setup();
     renderHotSeat({ dice: scriptedDice(6, 3) });
-    await user.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
 
     const undo = screen.getByRole('button', { name: 'Undo' });
     expect(undo).toBeDisabled();
@@ -871,7 +946,7 @@ describe('board interaction shortcuts (hot-seat)', () => {
   it('double-click applies the movement when exactly one destination exists', async () => {
     const user = userEvent.setup();
     renderHotSeat({ dice: scriptedDice(6, 3) });
-    await user.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
 
     // From 6 only the 3 plays (6/3): exactly one legal destination.
     await user.dblClick(
@@ -885,7 +960,7 @@ describe('board interaction shortcuts (hot-seat)', () => {
   it('double-click on a multi-destination checker only selects normally', async () => {
     const user = userEvent.setup();
     renderHotSeat({ dice: scriptedDice(6, 3) });
-    await user.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
 
     // From 24 both dice play: two clicks toggle the selection on and off,
     // and no checker moves.
@@ -902,7 +977,7 @@ describe('board interaction shortcuts (hot-seat)', () => {
   it('highlights the two-movement destination and applies both movements', async () => {
     const user = userEvent.setup();
     renderHotSeat({ dice: scriptedDice(6, 3) });
-    await user.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
 
     await user.click(
       screen.getByRole('button', { name: 'Move from point 24' }),
@@ -927,7 +1002,7 @@ describe('board interaction shortcuts (hot-seat)', () => {
   it('the two-movement destination answers the keyboard like any destination', async () => {
     const user = userEvent.setup();
     renderHotSeat({ dice: scriptedDice(6, 3) });
-    await user.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
 
     await user.click(
       screen.getByRole('button', { name: 'Move from point 24' }),
@@ -992,7 +1067,7 @@ describe('a complete hot-seat match with clicks only', () => {
       { dice: createSeededDice(7) },
       { defaultSetup: { mode: 'hotseat', difficulty: 'casual', length: 1 } },
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
 
     for (let i = 0; i < 5000; i++) {
       if (screen.queryAllByText(/wins the match/).length > 0) {
@@ -1056,11 +1131,10 @@ describe('persistence and resume', () => {
   }
 
   it('persists a started match as in-progress', async () => {
-    const user = userEvent.setup();
     const storage = createMemoryStorage();
     renderPlay({ dice: scriptedDice(6, 3) }, { storage });
 
-    await user.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
 
     await vi.waitFor(async () => {
       expect(await storage.list()).toHaveLength(1);
@@ -1081,9 +1155,14 @@ describe('persistence and resume', () => {
     const storage = createMemoryStorage([storedMidMatch()]);
     renderPlay({ dice: scriptedDice() }, { storage });
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Resume match' }),
-    );
+    // The offer sits above the mode chooser; taking it skips setup entirely.
+    const resumeButton = await screen.findByRole('button', {
+      name: 'Resume match',
+    });
+    expect(
+      screen.getByRole('button', { name: 'Player vs computer' }),
+    ).toBeInTheDocument();
+    await user.click(resumeButton);
 
     expect(screen.getByLabelText('White match score')).toHaveTextContent('2');
     expect(screen.getByLabelText('Black match score')).toHaveTextContent('1');
@@ -1133,7 +1212,7 @@ describe('persistence and resume', () => {
     renderPlay({ dice: scriptedDice() }, { storage });
 
     expect(
-      await screen.findByRole('button', { name: 'Play as White' }),
+      await screen.findByRole('button', { name: 'Player vs computer' }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Resume match' }),
@@ -1146,7 +1225,7 @@ describe('persistence and resume', () => {
     renderPlay({ dice: scriptedDice() }, { storage });
 
     expect(
-      await screen.findByRole('button', { name: 'Play as White' }),
+      await screen.findByRole('button', { name: 'Player vs computer' }),
     ).toBeInTheDocument();
   });
 });
@@ -1158,7 +1237,7 @@ describe('copy XGID from the HUD', () => {
       { dice: scriptedDice(6, 3) },
       { defaultSetup: { mode: 'hotseat', difficulty: 'casual', length: 7 } },
     );
-    await user.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
 
     await user.click(screen.getByRole('button', { name: 'Copy XGID' }));
 

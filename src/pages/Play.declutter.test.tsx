@@ -7,12 +7,13 @@
  * off the setup card. The setup card points at Settings with one quiet link.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { createFakeEngine } from '../engine/fake';
 import { createPlayStore, type PlayStoreOptions } from '../play/store';
 import { createMemoryStorage } from '../storage';
 import { scriptedDice } from '../test/dice';
+import { chooseMode, startMatch } from '../test/setupCard';
 import { Play, type PlayProps } from './Play';
 
 beforeEach(() => {
@@ -38,6 +39,7 @@ function renderPlay(options: PlayStoreOptions, props?: Partial<PlayProps>) {
 describe('the setup card', () => {
   it('offers no preference controls, only the Tutor toggle', () => {
     renderPlay({ dice: scriptedDice() });
+    chooseMode('computer');
 
     expect(
       screen.getByRole('switch', { name: 'Tutor mode' }),
@@ -64,7 +66,7 @@ describe('the setup card', () => {
 describe('the in-game HUD', () => {
   it('carries the Tutor toggle and the auto-roll control vs the computer, nothing more', () => {
     renderPlay({ dice: scriptedDice(6, 3) });
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    startMatch('computer');
 
     expect(
       screen.getByRole('switch', { name: 'Tutor mode' }),
@@ -88,7 +90,7 @@ describe('the in-game HUD', () => {
       { dice: scriptedDice(6, 3) },
       { defaultSetup: { mode: 'hotseat', difficulty: 'casual', length: 7 } },
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
 
     expect(
       screen.queryByRole('switch', { name: 'Tutor mode' }),

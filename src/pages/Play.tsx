@@ -59,7 +59,6 @@ import {
   useMatchPersistence,
 } from '../storage';
 import { playerName } from '../ui/format';
-import { MoveTimerField, NameField } from './play/OnlineFields';
 import { OnlineGames } from './play/OnlineGames';
 import { PlayDialog } from './play/PlayDialog';
 import { PlayHud, roomEndText } from './play/PlayHud';
@@ -69,8 +68,6 @@ import {
   GameTypePicker,
   LengthPicker,
   MONEY_HINT,
-  SettingSwitch,
-  TUTOR_HINT,
 } from './play/PlaySetup';
 import {
   currentXgid,
@@ -91,6 +88,7 @@ import {
 } from './play/playFormat';
 import { RemoteExtras } from './play/RemoteExtras';
 import { RemotePanel } from './play/RemotePanel';
+import { SetupCard, type SetupStep } from './play/SetupCard';
 import { EvalBar, FeedbackNote } from './play/tutorSurfaces';
 import { type RemoteDeps, useRemoteRoom } from './play/useRemoteRoom';
 import { useTurnTitle } from './play/useTurnTitle';
@@ -139,6 +137,8 @@ export function Play({
       ? { ...initialSetup(), mode: 'remote' }
       : (defaultSetup ?? initialSetup()),
   );
+  // The setup card's two steps: the mode chooser first, every time.
+  const [step, setStep] = useState<SetupStep>('choose');
   const [selected, setSelected] = useState<Point | 'bar' | null>(null);
   const [resignOpen, setResignOpen] = useState(false);
   const [declineNote, setDeclineNote] = useState<string | null>(null);
@@ -470,7 +470,7 @@ export function Play({
       actor === seated.side,
   );
 
-  /** "Play a friend online": make a room, keep the White seat, open its URL. */
+  /** "Create online game": make a room, keep the White seat, open its URL. */
   async function createOnlineGame(): Promise<void> {
     rememberSetupChoice(setup.difficulty, setup.length);
     rememberMatchStarted();
@@ -575,89 +575,29 @@ export function Play({
     setSetup((current) => ({ ...current, gameType }));
   };
 
-  const sharedPickers = (
-    <>
-      <GameTypePicker
-        value={setup.gameType ?? 'match'}
-        onChange={chooseGameType}
-      />
-      {setup.gameType === 'money' ? (
-        <p className="setting-switch-hint">{MONEY_HINT}</p>
-      ) : (
-        <LengthPicker value={setup.length} onChange={chooseLength} />
-      )}
-    </>
-  );
-  const setupPickers = (
-    <>
-      <DifficultyPicker value={setup.difficulty} onChange={chooseDifficulty} />
-      {sharedPickers}
-    </>
-  );
-
-  const startButtons = (primaryLabel: string, primaryMode: PlayMode) => {
-    const otherMode: PlayMode =
-      primaryMode === 'computer' ? 'hotseat' : 'computer';
-    return (
-      <>
-        <button
-          type="button"
-          className="play-button play-button--primary"
-          onClick={() => start(primaryMode)}
-        >
-          {primaryLabel}
-        </button>
-        <button
-          type="button"
-          className="play-button play-button--quiet"
-          onClick={() => start(otherMode)}
-        >
-          {otherMode === 'computer' ? 'Play vs computer' : 'Hot-seat match'}
-        </button>
-      </>
-    );
+  /** A picker change from the setup card, routed to the remembering setters. */
+  const applySetup = (patch: Partial<PlaySetup>): void => {
+    if (patch.difficulty !== undefined) {
+      chooseDifficulty(patch.difficulty);
+    }
+    if (patch.length !== undefined) {
+      chooseLength(patch.length);
+    }
+    if (patch.gameType !== undefined) {
+      chooseGameType(patch.gameType);
+    }
   };
 
-  /**
-   * The online game, set apart from the local ones: what you are asked
-   * (name, clock), then the one big action. The match length above it is
-   * shared with the local buttons, so the block reads as "this match, but
-   * against a friend".
-   */
-  const onlineBlock = (
-    <section className="online-block" aria-label="Play a friend online">
-      {setup.gameType !== 'money' && (
-        <div className="online-options">
-          <NameField initial={readPlayerName()} onChange={writePlayerName} />
-          <MoveTimerField
-            value={moveSeconds}
-            onChange={(seconds) => {
-              setMoveSeconds(seconds);
-              writeMoveSeconds(seconds);
-            }}
-          />
-        </div>
-      )}
-      <button
-        type="button"
-        className="play-button play-button--online"
-        disabled={creating || setup.gameType === 'money'}
-        onClick={() => {
-          void createOnlineGame();
-        }}
-      >
-        Play a friend online
-      </button>
-      {setup.gameType === 'money' && (
-        <p className="setting-switch-hint">Online play is match play only.</p>
-      )}
-      {createError && (
-        <p className="dialog-note" role="alert">
-          Couldn't create the game. Check your connection and try again.
-        </p>
-      )}
-    </section>
-  );
+  const chooseMode = (mode: PlayMode): void => {
+    setSetup((current) => ({ ...current, mode }));
+    setStep('setup');
+  };
+
+  /** After a finished match: drop it and offer the chooser again. */
+  const changeModeAfterMatch = (): void => {
+    setStore(createPlayStore());
+    setStep('choose');
+  };
 
   /** The newest in-progress match on offer to pick back up (reload safety). */
   const resumeCandidate = persistence.resumable[0] ?? null;
@@ -694,46 +634,6 @@ export function Play({
     ? (persistence.resumable.find((row) => row.config.roomId === roomId) ??
       null)
     : null;
-
-  const setupCard = (
-    title: string,
-    primaryLabel: string,
-    primaryMode: PlayMode,
-  ) => (
-    <div className="play-banner">
-      <div className="setup-card">
-        <OnlineGames api={remote.api} />
-        {resumePrompt}
-        <p className="setup-title">Play backgammon</p>
-        {sharedPickers}
-        {onlineBlock}
-        <p className="setup-or">{title}</p>
-        <DifficultyPicker
-          value={setup.difficulty}
-          onChange={chooseDifficulty}
-        />
-        <div className="setting-switches">
-          <SettingSwitch
-            label="Tutor mode"
-            hint={TUTOR_HINT}
-            on={tutorOn}
-            onChange={setTutorOn}
-          />
-        </div>
-        {startButtons(primaryLabel, primaryMode)}
-        {/* The preference controls live in Settings (ticket 25); one quiet
-            pointer keeps them discoverable from here. */}
-        <Link className="setup-settings-link" to="/settings">
-          Board style, auto-play and more in Settings
-        </Link>
-        <EngineNote
-          status={engineStatus}
-          opponentError={opponentState.error}
-          onRetry={retryEngine}
-        />
-      </div>
-    </div>
-  );
 
   /** Between games: the result, the standing, and the way onward. */
   const gameOverCard = (current: MatchState) => {
@@ -794,8 +694,39 @@ export function Play({
             </li>
           ))}
         </ol>
-        {setup.mode !== 'remote' && setupPickers}
-        {setup.mode !== 'remote' && startButtons('New match', setup.mode)}
+        {setup.mode !== 'remote' && (
+          <>
+            <GameTypePicker
+              value={setup.gameType ?? 'match'}
+              onChange={chooseGameType}
+            />
+            {setup.gameType === 'money' ? (
+              <p className="setting-switch-hint">{MONEY_HINT}</p>
+            ) : (
+              <LengthPicker value={setup.length} onChange={chooseLength} />
+            )}
+            {setup.mode === 'computer' && (
+              <DifficultyPicker
+                value={setup.difficulty}
+                onChange={chooseDifficulty}
+              />
+            )}
+            <button
+              type="button"
+              className="play-button play-button--primary"
+              onClick={() => start(setup.mode)}
+            >
+              New match
+            </button>
+            <button
+              type="button"
+              className="play-button play-button--quiet"
+              onClick={changeModeAfterMatch}
+            >
+              Change mode
+            </button>
+          </>
+        )}
         {setup.mode === 'remote' ? (
           <Link className="play-button play-button--quiet" to="/">
             Back to Play
@@ -1008,9 +939,39 @@ export function Play({
               }}
             />
           )}
-          {!match &&
-            !roomView &&
-            setupCard('Or play on this device', 'Play as White', 'computer')}
+          {!match && !roomView && (
+            <SetupCard
+              step={step}
+              setup={setup}
+              onChooseMode={chooseMode}
+              onChangeMode={() => setStep('choose')}
+              onChangeSetup={applySetup}
+              onStart={() => {
+                if (setup.mode === 'remote') {
+                  void createOnlineGame();
+                } else {
+                  start(setup.mode);
+                }
+              }}
+              starting={creating}
+              startError={createError}
+              tutorOn={tutorOn}
+              onTutorChange={setTutorOn}
+              playerName={readPlayerName()}
+              onPlayerNameChange={writePlayerName}
+              moveSeconds={moveSeconds}
+              onMoveSecondsChange={(seconds) => {
+                setMoveSeconds(seconds);
+                writeMoveSeconds(seconds);
+              }}
+              engineStatus={engineStatus}
+              opponentError={opponentState.error}
+              onRetryEngine={retryEngine}
+            >
+              <OnlineGames api={remote.api} />
+              {resumePrompt}
+            </SetupCard>
+          )}
           {match && remoteEndText !== null && (
             <div className="play-banner">
               <div className="setup-card">

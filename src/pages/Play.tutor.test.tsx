@@ -18,6 +18,7 @@ import { createPlayStore, type PlayStoreOptions } from '../play/store';
 import { createMemoryStorage } from '../storage';
 import { scriptedDice } from '../test/dice';
 import { gatedEngine, openingFeedbackEngine } from '../test/engine';
+import { chooseMode, clickStart } from '../test/setupCard';
 import { Play, type PlayProps } from './Play';
 
 // A deterministic baseline: an explicit "off" preference, so a render that
@@ -66,7 +67,8 @@ const noTutorAffordances = () => {
 describe('the Tutor toggle', () => {
   it('stays off with the preference off, leaving zero tutor affordances', () => {
     const store = renderPlay({ dice: scriptedDice(6, 3) });
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    chooseMode('computer');
+    clickStart('computer');
 
     const toggle = screen.getByRole('switch', { name: 'Tutor mode' });
     expect(toggle).toHaveAttribute('aria-checked', 'false');
@@ -78,13 +80,14 @@ describe('the Tutor toggle', () => {
     // A brand-new user: no saved preference, no matches started yet.
     localStorage.clear();
     const store = renderPlay({ dice: scriptedDice(6, 3) });
+    chooseMode('computer');
 
     expect(screen.getByRole('switch', { name: 'Tutor mode' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
     await waitFor(() => {
       expect(
         screen.getByRole('meter', { name: 'Evaluation' }),
@@ -98,7 +101,8 @@ describe('the Tutor toggle', () => {
     localStorage.clear();
     localStorage.setItem(MATCHES_STARTED_KEY, String(FIRST_RUN_TUTOR_MATCHES));
     const store = renderPlay({ dice: scriptedDice(6, 3) });
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    chooseMode('computer');
+    clickStart('computer');
 
     expect(screen.getByRole('switch', { name: 'Tutor mode' })).toHaveAttribute(
       'aria-checked',
@@ -110,6 +114,7 @@ describe('the Tutor toggle', () => {
 
   it('names what it turns on, not just "Tutor mode" (ticket 31)', () => {
     renderPlay({ dice: scriptedDice(6, 3) });
+    chooseMode('computer');
 
     const toggle = screen.getByRole('switch', { name: 'Tutor mode' });
     const hintId = toggle.getAttribute('aria-describedby');
@@ -122,7 +127,8 @@ describe('the Tutor toggle', () => {
 
   it('switches on mid-game: the eval bar appears and the game is flagged', async () => {
     const store = renderPlay({ dice: scriptedDice(6, 3) });
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    chooseMode('computer');
+    clickStart('computer');
 
     fireEvent.click(screen.getByRole('switch', { name: 'Tutor mode' }));
 
@@ -141,7 +147,8 @@ describe('the Tutor toggle', () => {
 
   it('switches off mid-game: the affordances vanish but the flag sticks', async () => {
     const store = renderPlay({ dice: scriptedDice(6, 3) });
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    chooseMode('computer');
+    clickStart('computer');
     fireEvent.click(screen.getByRole('switch', { name: 'Tutor mode' }));
     await waitFor(() => {
       expect(
@@ -158,13 +165,14 @@ describe('the Tutor toggle', () => {
   it('starts on when the stored default (ticket 20) says so', async () => {
     localStorage.setItem(TUTOR_DEFAULT_KEY, 'on');
     const store = renderPlay({ dice: scriptedDice(6, 3) });
+    chooseMode('computer');
 
     expect(screen.getByRole('switch', { name: 'Tutor mode' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
     await waitFor(() => {
       expect(
         screen.getByRole('meter', { name: 'Evaluation' }),
@@ -176,7 +184,8 @@ describe('the Tutor toggle', () => {
   it('rules only new matches: the in-game toggle never writes the default', () => {
     localStorage.setItem(TUTOR_DEFAULT_KEY, 'on');
     renderPlay({ dice: scriptedDice(6, 3) });
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    chooseMode('computer');
+    clickStart('computer');
 
     fireEvent.click(screen.getByRole('switch', { name: 'Tutor mode' }));
 
@@ -187,12 +196,13 @@ describe('the Tutor toggle', () => {
     expect(localStorage.getItem(TUTOR_DEFAULT_KEY)).toBe('on');
   });
 
-  it('does not exist in a hot-seat match', () => {
+  it('does not exist in an over-the-board match', () => {
     renderPlay(
       { dice: scriptedDice(6, 3) },
       { defaultSetup: { mode: 'hotseat', difficulty: 'casual', length: 7 } },
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    chooseMode('hotseat');
+    clickStart('hotseat');
 
     // The autoplay switches (ticket 15) remain; the Tutor switch does not.
     expect(
@@ -205,8 +215,9 @@ describe('the Tutor toggle', () => {
 describe('the eval bar', () => {
   it('follows the game as plays are committed', async () => {
     renderPlay({ dice: scriptedDice(6, 3) });
+    chooseMode('computer');
     fireEvent.click(screen.getByRole('switch', { name: 'Tutor mode' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
     await waitFor(() => {
       expect(screen.getByRole('meter', { name: 'Evaluation' })).toHaveAttribute(
         'aria-valuenow',
@@ -227,8 +238,9 @@ describe('the eval bar', () => {
 describe('the hint', () => {
   it("reveals the engine's best play for the current roll on demand", async () => {
     renderPlay({ dice: scriptedDice(6, 3) });
+    chooseMode('computer');
     fireEvent.click(screen.getByRole('switch', { name: 'Tutor mode' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
 
     fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
 
@@ -254,8 +266,9 @@ describe('post-play feedback', () => {
     // an equity loss of 0.12, a blunder by the shared thresholds.
     const engine = openingFeedbackEngine(0.38, 0.5);
     renderPlay({ dice: scriptedDice(6, 3, 5, 2) }, { engine });
+    chooseMode('computer');
     fireEvent.click(screen.getByRole('switch', { name: 'Tutor mode' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
 
     commitOpening();
 
@@ -268,8 +281,9 @@ describe('post-play feedback', () => {
   it('labels the live feedback as a 2-ply eval (deeper on demand), not a rollout', async () => {
     const engine = openingFeedbackEngine(0.38, 0.5);
     renderPlay({ dice: scriptedDice(6, 3, 5, 2) }, { engine });
+    chooseMode('computer');
     fireEvent.click(screen.getByRole('switch', { name: 'Tutor mode' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
 
     commitOpening();
 
@@ -285,8 +299,9 @@ describe('takeback', () => {
       { dice: scriptedDice(6, 3, 5, 2, 4, 2) },
       { engine },
     );
+    chooseMode('computer');
     fireEvent.click(screen.getByRole('switch', { name: 'Tutor mode' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
     const before = store.getState().match;
 
     commitOpening();
@@ -324,8 +339,9 @@ describe('takeback', () => {
 
   it('is absent while the player has nothing to take back', () => {
     renderPlay({ dice: scriptedDice(6, 3) });
+    chooseMode('computer');
     fireEvent.click(screen.getByRole('switch', { name: 'Tutor mode' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    clickStart('computer');
 
     expect(
       screen.queryByRole('button', { name: 'Take back' }),

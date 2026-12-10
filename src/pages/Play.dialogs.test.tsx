@@ -23,6 +23,7 @@ import {
 import { createMemoryStorage } from '../storage';
 import { scriptedDice } from '../test/dice';
 import { scriptedCubeEngine } from '../test/engine';
+import { startMatch } from '../test/setupCard';
 import { Play, type PlayProps } from './Play';
 
 beforeEach(() => {
@@ -67,7 +68,7 @@ function reachEnginePreRoll(
       defaultSetup: { mode: 'computer', difficulty: 'casual', length: 7 },
     },
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+  startMatch('computer');
   fireEvent.click(screen.getByRole('button', { name: 'Move from point 24' }));
   fireEvent.click(screen.getByRole('button', { name: 'Move to point 18' }));
   fireEvent.click(screen.getByRole('button', { name: 'Move from point 13' }));
@@ -79,7 +80,7 @@ function reachEnginePreRoll(
 /** White plays the opening 6-3; black reaches the pre-roll decision (hot-seat). */
 function reachBlackPreRoll(...laterRolls: Parameters<typeof scriptedDice>) {
   const store = renderHotSeat({ dice: scriptedDice(6, 3, ...laterRolls) });
-  fireEvent.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+  startMatch('hotseat');
   fireEvent.click(screen.getByRole('button', { name: 'Move from point 24' }));
   fireEvent.click(screen.getByRole('button', { name: 'Move to point 18' }));
   fireEvent.click(screen.getByRole('button', { name: 'Move from point 13' }));
@@ -184,7 +185,7 @@ describe('the cube take/pass dialog', () => {
 describe('the resign accept/decline dialog', () => {
   it('is a modal dialog named for the offer, with focus moved in', () => {
     renderHotSeat({ dice: scriptedDice(6, 3) });
-    fireEvent.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
     fireEvent.click(screen.getByRole('button', { name: 'Resign…' }));
     fireEvent.click(screen.getByRole('button', { name: 'Gammon — 2 points' }));
 
@@ -196,7 +197,7 @@ describe('the resign accept/decline dialog', () => {
 
   it('Escape declines the offer (play on) — a non-destructive dismiss', () => {
     const store = renderHotSeat({ dice: scriptedDice(6, 3) });
-    fireEvent.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
     fireEvent.click(screen.getByRole('button', { name: 'Resign…' }));
     fireEvent.click(screen.getByRole('button', { name: 'Gammon — 2 points' }));
 

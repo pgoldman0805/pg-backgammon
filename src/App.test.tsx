@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 import { getSaveHealthMonitor } from './storage';
+import { startMatch } from './test/setupCard';
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
@@ -203,13 +204,12 @@ describe('phone menu', () => {
 
 describe('reload during a game', () => {
   it('boots cleanly back to the Play setup after a mid-game reload', async () => {
-    const user = userEvent.setup();
     const firstVisit = render(<App />);
 
-    await user.click(screen.getByRole('button', { name: 'Play as White' }));
+    startMatch('computer');
     // A game is now in progress: the setup card is gone.
     expect(
-      screen.queryByRole('button', { name: 'Play as White' }),
+      screen.queryByRole('button', { name: 'Player vs computer' }),
     ).not.toBeInTheDocument();
 
     // Simulate a refresh: tear the tree down and boot a fresh one.
@@ -221,7 +221,7 @@ describe('reload during a game', () => {
       screen.getByRole('heading', { level: 1, name: 'Play' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Play as White' }),
+      screen.getByRole('button', { name: 'Player vs computer' }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('White pip count')).toHaveTextContent('167');
   });
@@ -230,7 +230,7 @@ describe('reload during a game', () => {
     const user = userEvent.setup();
     const firstVisit = render(<App />);
 
-    await user.click(screen.getByRole('button', { name: 'Hot-seat match' }));
+    startMatch('hotseat');
     const pipsBefore = {
       white: screen.getByLabelText('White pip count').textContent,
       black: screen.getByLabelText('Black pip count').textContent,

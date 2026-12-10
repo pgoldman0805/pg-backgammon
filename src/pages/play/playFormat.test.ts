@@ -14,8 +14,8 @@ import { scriptedDice } from '../../test/dice';
 import {
   localSidesFor,
   MODE_LABEL,
-  setupFromConfig,
   START_LABEL,
+  setupFromConfig,
   statusText,
   storedMatchName,
 } from './playFormat';
@@ -72,7 +72,7 @@ describe('storedMatchName', () => {
     expect(storedMatchName(match)).toBe('5-point match over the board');
     const money = {
       config: { mode: 'hotseat', length: 0, gameType: 'money' },
-    } as StoredMatch;
+    } as unknown as StoredMatch;
     expect(storedMatchName(money)).toBe('Money session over the board');
   });
 });

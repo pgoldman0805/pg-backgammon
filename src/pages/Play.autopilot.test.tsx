@@ -21,6 +21,7 @@ import {
 } from '../rules';
 import { createMemoryStorage } from '../storage';
 import { scriptedDice } from '../test/dice';
+import { startMatch } from '../test/setupCard';
 import { Play, type PlayProps } from './Play';
 
 beforeEach(() => {
@@ -65,7 +66,7 @@ const finishRace = () => screen.queryByRole('button', { name: 'Finish race' });
 describe('where the button appears', () => {
   it('is absent from a contact position', () => {
     renderPlay({ dice: scriptedDice(6, 3) });
-    fireEvent.click(screen.getByRole('button', { name: 'Play as White' }));
+    startMatch('computer');
 
     expect(finishRace()).not.toBeInTheDocument();
   });
