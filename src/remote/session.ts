@@ -264,6 +264,10 @@ export function createRemoteSession(
         resyncPending = false;
         probeToken += 1;
         attempt = 0;
+        // The room status is known before the store changes: a store listener
+        // (auto-roll, autopilot) reacting to the replaced match must already
+        // find a finished room's dispatch closed. Listeners are told below.
+        connection = { ...connection, roomStatus: message.status };
         // The match first, so a connection listener never sees the new seq
         // alongside the old match.
         inner.replace(message.match);
@@ -431,7 +435,10 @@ export function createRemoteSession(
     subscribe: inner.subscribe,
     dispatch(action: PlayAction) {
       const match = inner.getState().match;
-      if (!match) {
+      // A room that has finished (played out, forfeited or cancelled) takes
+      // no more actions; sending one would only bounce as `not-playing` and
+      // trigger a resync, which an auto-roll or autopilot would repeat forever.
+      if (!match || connection.roomStatus !== 'playing') {
         return;
       }
       const owner = decisionOwner(match);

@@ -440,7 +440,12 @@ export function Play({
     }
     navigate('/');
   }
-  const remoteBlocked = seated != null && seated.connection.status !== 'open';
+  // Likewise once the room is no longer playing (forfeit, cancel): the
+  // board stays as a record, but nothing on it can be acted on.
+  const remoteBlocked =
+    seated != null &&
+    (seated.connection.status !== 'open' ||
+      seated.connection.roomStatus !== 'playing');
   // A dropped connection hands the wheel back: an action sent into a dead
   // socket would be lost, and the autopilot would wait on it forever.
   useEffect(() => {

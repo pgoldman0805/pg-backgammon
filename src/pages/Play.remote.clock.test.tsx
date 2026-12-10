@@ -14,6 +14,7 @@ import {
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { createFakeEngine } from '../engine/fake';
+import { AUTO_ROLL_KEY } from '../play/settings';
 import type { RemoteApi } from '../remote/api';
 import {
   readMoveSeconds,
@@ -22,7 +23,7 @@ import {
 } from '../remote/playerPrefs';
 import { MOVE_GRACE_MS, type Side } from '../remote/protocol';
 import { writeSeat } from '../remote/seats';
-import { createRemoteSession } from '../remote/session';
+import { createRemoteSession, type TransportFactory } from '../remote/session';
 import { createLoopback, type Loopback } from '../remote/testing/loopback';
 import { createMemoryStorage } from '../storage';
 import { scriptedDice } from '../test/dice';
@@ -71,15 +72,22 @@ async function renderSeated(
     side,
     token: side === 'white' ? loop.whiteToken : loop.blackToken,
   });
+  /** Every frame the page's own session sends. */
+  const sent: string[] = [];
+  const transport: TransportFactory = (url) => {
+    const t = loop.transport()(url);
+    const send = t.send.bind(t);
+    t.send = (data) => {
+      sent.push(data);
+      send(data);
+    };
+    return t;
+  };
   render(
     <MemoryRouter>
       <Play
         roomId={ROOM}
-        remote={{
-          api: fakeApi(),
-          transport: loop.transport(),
-          origin: 'http://test',
-        }}
+        remote={{ api: fakeApi(), transport, origin: 'http://test' }}
         engine={createFakeEngine()}
         storage={createMemoryStorage()}
         opponentStepMs={0}
@@ -100,7 +108,7 @@ async function renderSeated(
     name: opponentName,
   });
   await settle(loop);
-  return { loop, clock, opponent };
+  return { loop, clock, opponent, sent };
 }
 
 describe('names in the HUD', () => {
@@ -166,6 +174,40 @@ describe('running out of time', () => {
     expect(
       await screen.findByText('Alice ran out of time. You win.'),
     ).toBeVisible();
+  });
+
+  it('stops acting once forfeited: no roll goes out, the controls are gone', async () => {
+    // Black's page; White (the opponent session) plays the opening turn so
+    // the page sits at its own pre-roll when the clock runs out.
+    const { loop, clock, opponent, sent } = await renderSeated('black', 15);
+    for (const action of [
+      { type: 'movement', from: 24, die: 6 },
+      { type: 'movement', from: 13, die: 3 },
+      { type: 'commit' },
+    ] as const) {
+      opponent.dispatch(action);
+      await settle(loop);
+    }
+    expect(await screen.findByRole('button', { name: 'Roll' })).toBeVisible();
+    // Auto-roll "always" would roll at this pre-roll the next time the store
+    // changes; the forfeit snapshot is that change.
+    localStorage.setItem(AUTO_ROLL_KEY, 'always');
+    const before = sent.length;
+    clock.now += 15_000 + MOVE_GRACE_MS;
+    await act(async () => {
+      await loop.host.tick();
+      await loop.flush();
+    });
+    expect(await screen.findByText('You ran out of time.')).toBeVisible();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await loop.flush();
+    });
+    const after = sent.slice(before).map((f) => JSON.parse(f).type);
+    expect(after).not.toContain('act');
+    expect(screen.queryByRole('button', { name: 'Roll' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Double/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Leave game' })).toBeEnabled();
   });
 });
 

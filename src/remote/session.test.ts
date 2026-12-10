@@ -8,7 +8,7 @@ import { decisionOwner } from '../play/reduce';
 import { canCommit, destinationsFrom, movableOrigins } from '../play/selectors';
 import { createSeededDice, type DiceSource, startMatch } from '../rules';
 import { scriptedDice } from '../test/dice';
-import type { ServerMessage } from './protocol';
+import { MOVE_GRACE_MS, type ServerMessage } from './protocol';
 import { createQueueDice, QueueDiceUnderflow } from './queueDice';
 import {
   createRemoteSession,
@@ -379,6 +379,73 @@ async function settleMicrotasks(): Promise<void> {
     await Promise.resolve();
   }
 }
+
+describe('after the room has ended', () => {
+  /** A transport that records every `act` frame a session sends. */
+  function countingTransport(lb: Loopback) {
+    const acts: string[] = [];
+    const factory: TransportFactory = (url) => {
+      const t = lb.transport()(url);
+      const send = t.send.bind(t);
+      t.send = (data) => {
+        if ((JSON.parse(data) as { type: string }).type === 'act') {
+          acts.push(data);
+        }
+        send(data);
+      };
+      return t;
+    };
+    return { acts, factory };
+  }
+
+  it('sends nothing once the room has been cancelled', async () => {
+    // Opening roll 6-3: White is on move with a legal 24/18.
+    const lb = createLoopback({ length: 3 }, scriptedDice(6, 3));
+    const { acts, factory } = countingTransport(lb);
+    const white = connect(lb, 'white', factory);
+    await lb.flush();
+    await lb.join();
+    await lb.flush();
+    expect(white.getState().match?.game.turn?.player).toBe('white');
+
+    await lb.host.cancel(lb.blackToken);
+    await lb.flush();
+    expect(white.getConnection().roomStatus).toBe('finished');
+    acts.length = 0;
+    white.dispatch({ type: 'movement', from: 24, die: 6 });
+    white.dispatch({ type: 'roll' });
+    await lb.flush();
+    expect(acts).toEqual([]);
+  });
+
+  it('sends nothing once the mover has been forfeited on time', async () => {
+    const clock = { now: 1_000_000 };
+    const lb = createLoopback(
+      { length: 3, moveSeconds: 15 },
+      scriptedDice(6, 3),
+      {
+        now: () => clock.now,
+      },
+    );
+    const { acts, factory } = countingTransport(lb);
+    const white = connect(lb, 'white', factory);
+    await lb.flush();
+    await lb.join();
+    await lb.flush();
+
+    clock.now += 15_000 + MOVE_GRACE_MS;
+    await lb.host.tick();
+    await lb.flush();
+    expect(white.getConnection()).toMatchObject({
+      roomStatus: 'finished',
+      forfeitBy: 'white',
+    });
+    acts.length = 0;
+    white.dispatch({ type: 'movement', from: 24, die: 6 });
+    await lb.flush();
+    expect(acts).toEqual([]);
+  });
+});
 
 describe('reconnection', () => {
   const sessions: RemoteSession[] = [];
