@@ -1284,19 +1284,35 @@
   margin-top: 0.75rem;
 }
 
-/* "Play a friend online": the setup card's headline call to action. */
-.play-button--online {
-  align-self: stretch;
-  padding: 0.85rem 1.5rem;
-  font-size: 1.1rem;
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg);
+/* The game mode chooser: three equal choices, none the default. */
+.mode-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+  width: 100%;
 }
 
-.play-button--online:hover:not(:disabled) {
-  filter: brightness(1.1);
+.play-button--mode {
+  padding: 0.85rem 1.5rem;
+  font-size: 1.05rem;
+  text-align: center;
+  color: var(--ink);
+  background: transparent;
+  border-color: var(--ink-muted);
+}
+
+.play-button--mode:hover:not(:disabled) {
+  color: var(--accent);
   border-color: var(--accent);
+}
+
+/* The setup step's heading: the chosen mode, with the way back under it. */
+.setup-step-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
 }
 
 /* Online game options: display name and the per-turn clock. */
@@ -1482,28 +1498,6 @@
     order: -1;
     margin: 0 0 0.75rem;
   }
-}
-
-/* The setup card: the shared match choice, then the online game as its own
-   panel, then local play under a quiet "or". */
-.online-block {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.6rem;
-  width: 100%;
-  padding: 0.9rem;
-  border: 1px solid var(--accent);
-  border-radius: 10px;
-}
-
-.setup-or {
-  margin: 0.4rem 0 0;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
 }
 
 /* Whose move it is is the headline of the HUD. */
