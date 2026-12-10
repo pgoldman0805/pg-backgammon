@@ -25,6 +25,12 @@ import { MOVE_GRACE_MS, type Side } from '../remote/protocol';
 import { writeSeat } from '../remote/seats';
 import { createRemoteSession, type TransportFactory } from '../remote/session';
 import { createLoopback, type Loopback } from '../remote/testing/loopback';
+import {
+  commitMatchPlay,
+  matchMovement,
+  offerDouble,
+  startMatch,
+} from '../rules';
 import { createMemoryStorage } from '../storage';
 import { scriptedDice } from '../test/dice';
 import { fakeApi } from '../test/remoteApi';
@@ -207,6 +213,64 @@ describe('running out of time', () => {
     expect(after).not.toContain('act');
     expect(screen.queryByRole('button', { name: 'Roll' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Double/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Leave game' })).toBeEnabled();
+  });
+});
+
+describe('a room that ends while a dialog is open', () => {
+  it('drops the cube dialog on a forfeit so Leave game can be reached', async () => {
+    // White opens 1-3 and doubles: Black (this page) must take or pass.
+    let offered = startMatch(7, scriptedDice(1, 3));
+    offered = matchMovement(offered, 17, 3);
+    offered = matchMovement(offered, 19, 1);
+    offered = offerDouble(commitMatchPlay(offered));
+    const clock = { now: 1_000_000 };
+    const loop = createLoopback(
+      { length: 7, moveSeconds: 15 },
+      scriptedDice(6, 3),
+      {
+        now: () => clock.now,
+        prepare: (room, tokens) => ({
+          ...room,
+          seats: [
+            { side: 'white', token: tokens.white },
+            { side: 'black', token: tokens.black },
+          ],
+          status: 'playing',
+          seq: 1,
+          match: offered,
+          deadline: clock.now + 15_000,
+        }),
+      },
+    );
+    writeSeat(ROOM, { side: 'black', token: loop.blackToken });
+    render(
+      <MemoryRouter>
+        <Play
+          roomId={ROOM}
+          remote={{
+            api: fakeApi(),
+            transport: loop.transport(),
+            origin: 'http://test',
+          }}
+          engine={createFakeEngine()}
+          storage={createMemoryStorage()}
+          opponentStepMs={0}
+        />
+      </MemoryRouter>,
+    );
+    await settle(loop);
+    expect(await screen.findByRole('button', { name: 'Take' })).toBeVisible();
+
+    clock.now += 15_000 + MOVE_GRACE_MS;
+    await act(async () => {
+      await loop.host.tick();
+      await loop.flush();
+    });
+    expect(await screen.findByText('You ran out of time.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Take' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pass' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Leave game' })).toBeEnabled();
   });
 });

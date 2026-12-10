@@ -149,7 +149,7 @@ HTTP API, all under `/api/rooms`:
 
 Room ids are 20 characters of base32 from `crypto.getRandomValues` (100 bits). Seat tokens are 128-bit random, hex. The id is the capability; tokens never appear in a shared URL (only in the private link's fragment, which browsers do not send to the server).
 
-The Durable Object uses the WebSocket Hibernation API, so an idle room costs nothing while two players think. It stores in its SQLite storage: config, seats (side, token hash or token), `seq`, the current `MatchState`, status, `lastActivity`, and the dice PRNG state. It sets an alarm for expiry on every write.
+The Durable Object uses the WebSocket Hibernation API, so an idle room costs nothing while two players think. It stores in its SQLite storage: config, seats (side, token hash or token), `seq`, the current `MatchState`, status, `lastActivity`, and the dice PRNG state. It arms one alarm for the next thing it must do on its own (a turn clock running out, or expiry), re-armed only when that moment moves (see the cost rules).
 
 `roomCore.ts` is pure: given room state and an inbound message from a seat, return the new room state and the messages to send. The Durable Object class is a thin shell around it (storage, sockets, alarms). This mirrors `src/play/controllerCore.ts` and keeps the room testable in plain Vitest.
 

@@ -19,7 +19,12 @@ import type { RoomSummary, Side } from '../remote/protocol';
 import { readSeat, writeSeat } from '../remote/seats';
 import { createRemoteSession } from '../remote/session';
 import { createLoopback } from '../remote/testing/loopback';
-import { createMemoryStorage } from '../storage';
+import { startMatch } from '../rules';
+import {
+  createMemoryStorage,
+  type MatchStorage,
+  snapshotMatch,
+} from '../storage';
 import { scriptedDice } from '../test/dice';
 import { fakeApi } from '../test/remoteApi';
 import { Play } from './Play';
@@ -146,13 +151,16 @@ function summary(over: Partial<RoomSummary>): RoomSummary {
   };
 }
 
-function renderSetup(api: RemoteApi) {
+function renderSetup(
+  api: RemoteApi,
+  storage: MatchStorage = createMemoryStorage(),
+) {
   return render(
     <MemoryRouter>
       <Play
         remote={{ api, origin: 'http://test' }}
         engine={createFakeEngine()}
-        storage={createMemoryStorage()}
+        storage={storage}
       />
     </MemoryRouter>,
   );
@@ -335,8 +343,57 @@ describe('Your online games', () => {
     expect(
       within(row).queryByRole('button', { name: 'Cancel game' }),
     ).toBeNull();
+    // No way in either, and the next check must not bring the row back.
+    expect(within(row).queryByRole('link', { name: 'Open' })).toBeNull();
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(
+      screen.getByText('This device no longer holds a seat in this game'),
+    ).toBeVisible();
     fireEvent.click(within(row).getByRole('button', { name: 'Remove' }));
     expect(readSeat('aaaaaaaaaaaaaaaaaaaa')).toBeNull();
+  });
+
+  it('removing a finished game also withdraws the offer to return to it', async () => {
+    writeSeat('aaaaaaaaaaaaaaaaaaaa', { side: 'white', token: token('a') });
+    const storage = createMemoryStorage();
+    await storage.put(
+      snapshotMatch({
+        id: 'row-a',
+        config: {
+          mode: 'remote',
+          length: 5,
+          roomId: 'aaaaaaaaaaaaaaaaaaaa',
+          localSide: 'white',
+        },
+        match: startMatch(5, scriptedDice(6, 3)),
+        createdAt: 1_000,
+        updatedAt: 2_000,
+      }),
+    );
+    renderSetup(
+      fakeApi({
+        getRoom: vi.fn(() =>
+          Promise.resolve(
+            summary({ status: 'finished', cancelledBy: 'black' }),
+          ),
+        ),
+      }),
+      storage,
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Return to online match' }),
+    ).toBeVisible();
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Return to online match' }),
+      ).toBeNull(),
+    );
   });
 
   it('does not check a room twice while a check is still in flight', async () => {

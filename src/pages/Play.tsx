@@ -602,19 +602,25 @@ export function Play({
     setStep('choose');
   };
 
+  /** Bumped when the games list drops a seat, so the offer below re-reads. */
+  const [seatsVersion, setSeatsVersion] = useState(0);
   /**
    * The newest in-progress match on offer to pick back up (reload safety). An
    * online match counts only while this device still holds its seat: after
    * Leave, Remove or Cancel the row stays (reviewable in Analyze) but there
    * is no room to return to.
    */
-  const resumeCandidate =
-    persistence.resumable.find(
-      (row) =>
-        row.config.mode !== 'remote' ||
-        (typeof row.config.roomId === 'string' &&
-          readSeat(row.config.roomId) !== null),
-    ) ?? null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: seatsVersion stands for the localStorage seats readSeat reads
+  const resumeCandidate = useMemo(
+    () =>
+      persistence.resumable.find(
+        (row) =>
+          row.config.mode !== 'remote' ||
+          (typeof row.config.roomId === 'string' &&
+            readSeat(row.config.roomId) !== null),
+      ) ?? null,
+    [persistence.resumable, seatsVersion],
+  );
 
   // A remote row resumes by returning to its room, never into a local board.
   const remoteResume =
@@ -648,6 +654,9 @@ export function Play({
     ? (persistence.resumable.find((row) => row.config.roomId === roomId) ??
       null)
     : null;
+
+  /** The names the room knows for the two sides, for titles and status. */
+  const roomNames = seated?.connection.names ?? null;
 
   /** Between games: the result, the standing, and the way onward. */
   const gameOverCard = (current: MatchState) => {
@@ -869,7 +878,6 @@ export function Play({
     </div>
   );
 
-  const roomNames = seated?.connection.names ?? null;
   const status = statusText(match ?? null, thinking, setup.mode, roomNames);
   const xgid = currentXgid(match ?? null);
 
@@ -983,7 +991,10 @@ export function Play({
               opponentError={opponentState.error}
               onRetryEngine={retryEngine}
             >
-              <OnlineGames api={remote.api} />
+              <OnlineGames
+                api={remote.api}
+                onSeatsChange={() => setSeatsVersion((n) => n + 1)}
+              />
               {resumePrompt}
             </SetupCard>
           )}
@@ -1001,14 +1012,21 @@ export function Play({
               </div>
             </div>
           )}
-          {match && phase === 'game-over' && gameOverCard(match)}
+          {/* A room that ended by forfeit or cancel shows its end card alone:
+              a decision dialog over it would trap focus with nothing to do. */}
+          {match &&
+            remoteEndText === null &&
+            phase === 'game-over' &&
+            gameOverCard(match)}
           {match && phase === 'match-over' && matchOverCard(match)}
           {match &&
+            remoteEndText === null &&
             phase === 'cube-offered' &&
             match.toRoll &&
             humanSide(opponent(match.toRoll)) &&
             cubeDialog(match)}
           {match &&
+            remoteEndText === null &&
             phase === 'resign-offered' &&
             match.pendingResignation &&
             humanSide(opponent(match.pendingResignation.by)) &&

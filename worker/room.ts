@@ -181,6 +181,12 @@ export class RoomObject extends DurableObject<Env> {
     if (!this.host) {
       const host = this.makeHost(room);
       this.host = host;
+      // Nothing re-arms per message any more, so a room whose alarm was lost
+      // (a handler that failed past the platform's retries) is caught here,
+      // once per wake: one row read, and a write only when it is missing.
+      if ((await this.ctx.storage.getAlarm()) === null) {
+        await this.ctx.storage.setAlarm(wakeAt(room));
+      }
       for (const ws of this.ctx.getWebSockets()) {
         const [side] = this.ctx.getTags(ws) as Side[];
         const token = room.seats.find((seat) => seat.side === side)?.token;

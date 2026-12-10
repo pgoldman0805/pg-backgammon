@@ -83,7 +83,14 @@ export function describeGame(
   };
 }
 
-export function OnlineGames({ api }: { api: RemoteApi }) {
+export function OnlineGames({
+  api,
+  onSeatsChange,
+}: {
+  api: RemoteApi;
+  /** Called after this list drops a seat (Remove, or a cancel that worked). */
+  onSeatsChange?: () => void;
+}) {
   const [games, setGames] = useState<Game[]>(() => listSeats());
   const [checked, setChecked] = useState<Record<string, Checked>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -92,11 +99,13 @@ export function OnlineGames({ api }: { api: RemoteApi }) {
 
   /** Rooms with a check in flight; a second visibility flip waits for it. */
   const inFlight = useRef(new Set<string>());
+  /** Rooms that refused this seat: a fresh summary must not revive them. */
+  const noSeat = useRef(new Set<string>());
 
   const check = useCallback(
     (list: readonly Game[]) => {
       for (const { roomId } of list) {
-        if (inFlight.current.has(roomId)) {
+        if (inFlight.current.has(roomId) || noSeat.current.has(roomId)) {
           continue;
         }
         inFlight.current.add(roomId);
@@ -137,6 +146,7 @@ export function OnlineGames({ api }: { api: RemoteApi }) {
     clearSeat(roomId);
     setGames((prev) => prev.filter((game) => game.roomId !== roomId));
     setConfirming(null);
+    onSeatsChange?.();
   };
 
   const cancel = async (game: Game) => {
@@ -147,6 +157,7 @@ export function OnlineGames({ api }: { api: RemoteApi }) {
       if (result === 'forbidden') {
         // Nothing was cancelled: the opponent plays on without us. Say so
         // rather than quietly dropping the row as if it had worked.
+        noSeat.current.add(game.roomId);
         setChecked((prev) => ({ ...prev, [game.roomId]: { kind: 'no-seat' } }));
         setConfirming(null);
       } else {
@@ -203,7 +214,7 @@ export function OnlineGames({ api }: { api: RemoteApi }) {
               </span>
             </div>
             <div className="online-game-actions">
-              {state.kind !== 'gone' && (
+              {state.kind !== 'gone' && state.kind !== 'no-seat' && (
                 <Link
                   className="play-button play-button--quiet"
                   to={`/play/${game.roomId}`}

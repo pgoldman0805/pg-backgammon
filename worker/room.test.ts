@@ -15,6 +15,7 @@ import {
   type JoinRoomResponse,
   MOVE_GRACE_MS,
   PROTOCOL_VERSION,
+  ROOM_TTL_MS,
   type RoomSummary,
   type ServerMessage,
 } from '../src/remote/protocol';
@@ -273,6 +274,41 @@ describe('the room Worker and Durable Object', () => {
       status: 'waiting',
       presence: { white: true, black: false },
     });
+    white.ws.close(1000);
+  });
+
+  it('re-arms itself for an untimed room that is still active', async () => {
+    const { roomId } = await createRoom(1);
+    await join(roomId);
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(roomId));
+    // The alarm armed at join fires (as it will before the expiry whenever
+    // moves have pushed the expiry later); the room must survive and re-arm.
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    const { alarm, room } = await runInDurableObject(
+      stub,
+      async (_instance, state) => ({
+        alarm: await state.storage.getAlarm(),
+        room: await state.storage.get<RoomState>('room'),
+      }),
+    );
+    expect(room?.status).toBe('playing');
+    expect(alarm).toBe((room?.lastActivity ?? 0) + ROOM_TTL_MS);
+  });
+
+  it('recovers a lost alarm when it wakes from hibernation', async () => {
+    const { roomId, seatToken } = await createRoom(1);
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(roomId));
+    await runInDurableObject(stub, (_instance, state) =>
+      state.storage.deleteAlarm(),
+    );
+    await evictDurableObject(stub);
+    const white = await connect(roomId, seatToken);
+    white.send({ type: 'resync' });
+    await white.next((m) => m.type === 'snapshot');
+    const alarm = await runInDurableObject(stub, (_instance, state) =>
+      state.storage.getAlarm(),
+    );
+    expect(alarm).not.toBeNull();
     white.ws.close(1000);
   });
 

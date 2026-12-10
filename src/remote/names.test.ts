@@ -38,6 +38,20 @@ describe('sanitizeName', () => {
 
   it('rejects a name made only of invisible characters', () => {
     expect(sanitizeName('\u200B\u200B\u202E')).toBeNull();
+    // Zero-width joiners are kept for emoji, but alone they show nothing.
+    expect(sanitizeName('\u200D\u200D')).toBeNull();
+    expect(sanitizeName(' \u200D \u200C ')).toBeNull();
+  });
+
+  it('keeps a zero-width non-joiner inside a word (Persian, Indic names)', () => {
+    expect(sanitizeName('\u0639\u0644\u06CC\u200C\u0631\u0636\u0627')).toBe(
+      '\u0639\u0644\u06CC\u200C\u0631\u0636\u0627',
+    );
+  });
+
+  it('turns a tab or newline between words into one space', () => {
+    expect(sanitizeName('Alice\tSmith')).toBe('Alice Smith');
+    expect(sanitizeName('Alice\n\nSmith')).toBe('Alice Smith');
   });
 
   it('cuts on code points, never inside a surrogate pair', () => {

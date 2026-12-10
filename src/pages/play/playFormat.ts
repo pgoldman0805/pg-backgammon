@@ -196,7 +196,6 @@ export function points(n: number): string {
   return n === 1 ? '1 point' : `${n} points`;
 }
 
-/** How the finished game ended, e.g. "White wins a gammon — 2 points." */
 /**
  * How a player is named in running text: the display name a remote room
  * knows for that side, else the colour.
@@ -205,6 +204,7 @@ export function sideName(player: Player, names?: PlayerNames | null): string {
   return names?.[player] ?? playerName(player);
 }
 
+/** How the finished game ended, e.g. "White wins a gammon — 2 points." */
 export function gameEndText(
   result: MatchGameResult,
   names?: PlayerNames | null,
