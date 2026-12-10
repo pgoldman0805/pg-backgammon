@@ -9,7 +9,6 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { createFakeEngine } from '../engine/fake';
 import { AUTO_ROLL_KEY } from '../play/settings';
-import type { RemoteApi } from '../remote/api';
 import type { Side } from '../remote/protocol';
 import type { RoomState } from '../remote/roomCore';
 import { writeSeat } from '../remote/seats';
@@ -24,6 +23,7 @@ import {
 } from '../rules';
 import { createMemoryStorage } from '../storage';
 import { scriptedDice } from '../test/dice';
+import { fakeApi } from '../test/remoteApi';
 import { Play } from './Play';
 
 const ROOM = 'loop';
@@ -31,15 +31,6 @@ const ROOM = 'loop';
 beforeEach(() => {
   localStorage.clear();
 });
-
-function fakeApi(): RemoteApi {
-  return {
-    createRoom: vi.fn(() => Promise.reject(new Error('unused'))),
-    getRoom: vi.fn(() => Promise.resolve(null)),
-    joinRoom: vi.fn(() => Promise.resolve(null)),
-    cancelRoom: vi.fn(() => Promise.resolve('cancelled' as const)),
-  };
-}
 
 /** A pure no-contact race with `player` to move on `roll`. */
 function raceRoom(

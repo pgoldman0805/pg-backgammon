@@ -21,6 +21,7 @@ import { createRemoteSession } from '../remote/session';
 import { createLoopback } from '../remote/testing/loopback';
 import { createMemoryStorage } from '../storage';
 import { scriptedDice } from '../test/dice';
+import { fakeApi } from '../test/remoteApi';
 import { Play } from './Play';
 
 const ROOM = 'loop';
@@ -30,16 +31,6 @@ beforeEach(() => {
   localStorage.clear();
   document.title = 'pg-backgammon';
 });
-
-function fakeApi(overrides: Partial<RemoteApi> = {}): RemoteApi {
-  return {
-    createRoom: vi.fn(() => Promise.reject(new Error('unused'))),
-    getRoom: vi.fn(() => Promise.resolve(null)),
-    joinRoom: vi.fn(() => Promise.resolve(null)),
-    cancelRoom: vi.fn(() => Promise.resolve('cancelled' as const)),
-    ...overrides,
-  };
-}
 
 async function renderSeated(side: Side, opponentName?: string) {
   const loop = createLoopback({ length: 3 }, scriptedDice(6, 3, 5, 2));

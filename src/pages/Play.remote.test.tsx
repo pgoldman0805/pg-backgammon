@@ -33,6 +33,7 @@ import {
   snapshotMatch,
 } from '../storage';
 import { scriptedDice } from '../test/dice';
+import { fakeApi } from '../test/remoteApi';
 import { chooseMode } from '../test/setupCard';
 import { Play } from './Play';
 import { initialSetup } from './play/playFormat';
@@ -43,15 +44,6 @@ const pace = () => Promise.resolve();
 beforeEach(() => {
   localStorage.clear();
 });
-
-function fakeApi(): RemoteApi {
-  return {
-    createRoom: vi.fn(() => Promise.reject(new Error('unused'))),
-    getRoom: vi.fn(() => Promise.resolve(null)),
-    joinRoom: vi.fn(() => Promise.resolve(null)),
-    cancelRoom: vi.fn(() => Promise.resolve('cancelled' as const)),
-  };
-}
 
 function bareSession(loop: Loopback, side: Side): RemoteSession {
   return createRemoteSession({

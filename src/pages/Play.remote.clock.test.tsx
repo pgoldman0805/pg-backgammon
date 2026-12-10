@@ -27,6 +27,7 @@ import { createRemoteSession, type TransportFactory } from '../remote/session';
 import { createLoopback, type Loopback } from '../remote/testing/loopback';
 import { createMemoryStorage } from '../storage';
 import { scriptedDice } from '../test/dice';
+import { fakeApi } from '../test/remoteApi';
 import { chooseMode, clickStart } from '../test/setupCard';
 import { Play } from './Play';
 import { initialSetup } from './play/playFormat';
@@ -36,16 +37,6 @@ const ROOM = 'loop';
 beforeEach(() => {
   localStorage.clear();
 });
-
-function fakeApi(overrides: Partial<RemoteApi> = {}): RemoteApi {
-  return {
-    createRoom: vi.fn(() => Promise.reject(new Error('unused'))),
-    getRoom: vi.fn(() => Promise.resolve(null)),
-    joinRoom: vi.fn(() => Promise.resolve(null)),
-    cancelRoom: vi.fn(() => Promise.resolve('cancelled' as const)),
-    ...overrides,
-  };
-}
 
 async function settle(loop: Loopback): Promise<void> {
   await act(async () => {
