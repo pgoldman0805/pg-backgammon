@@ -180,10 +180,7 @@ describe('room host', () => {
     const old = fakeSink();
     host.attach('w-tok', old.sink);
     old.received.length = 0;
-    await host.message(
-      old.sink,
-      JSON.stringify({ type: 'hello', version: 1 }),
-    );
+    await host.message(old.sink, JSON.stringify({ type: 'hello', version: 1 }));
     expect(old.closed).toEqual([CLOSE_VERSION]);
     expect(old.received).toEqual([]);
   });
