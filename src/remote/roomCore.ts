@@ -13,6 +13,7 @@ import { sanitizeName } from './names';
 import {
   type ClientMessage,
   FINISHED_TTL_MS,
+  MOVE_GRACE_MS,
   type PlayerNames,
   type Presence,
   ROOM_TTL_MS,
@@ -194,7 +195,9 @@ export function cancelRoom(
 /**
  * Forfeit the player on the move when their clock has run out: the room
  * finishes, the clock stops, and both seats get a snapshot. Null when no
- * clock is running or it has not yet run out.
+ * clock is running or it has not yet run out. The clock runs out
+ * MOVE_GRACE_MS after the deadline the players see, so a frame sent in the
+ * last second is not lost to network delay.
  */
 export function expireTurn(
   room: RoomState,
@@ -206,7 +209,7 @@ export function expireTurn(
     room.status !== 'playing' ||
     !room.match ||
     deadline === null ||
-    now < deadline
+    now < deadline + MOVE_GRACE_MS
   ) {
     return null;
   }
@@ -444,10 +447,10 @@ export function isExpired(room: RoomState, now: number): boolean {
 }
 
 /** Epoch ms of the next thing the room must do on its own: a turn clock
- * running out, or the room expiring, whichever comes first. */
+ * running out (grace included), or the room expiring, whichever comes first. */
 export function wakeAt(room: RoomState): number {
   const deadline = room.deadline ?? null;
   return deadline === null
     ? expiryAt(room)
-    : Math.min(deadline, expiryAt(room));
+    : Math.min(deadline + MOVE_GRACE_MS, expiryAt(room));
 }

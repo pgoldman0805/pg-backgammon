@@ -6,7 +6,7 @@
 
 import { scriptedDice } from '../test/dice';
 import type { Presence, Side } from './protocol';
-import { FINISHED_TTL_MS } from './protocol';
+import { FINISHED_TTL_MS, MOVE_GRACE_MS } from './protocol';
 import {
   cancelRoom,
   createRoom,
@@ -70,7 +70,7 @@ describe('cancelRoom', () => {
   it('does nothing to a room that already finished', () => {
     const done = cancelRoom(playing(), 'white', NOW, both)?.room as RoomState;
     expect(cancelRoom(done, 'black', NOW + 1, both)).toBeNull();
-    const forfeited = expireTurn(playing(), NOW + 30_000, both)
+    const forfeited = expireTurn(playing(), NOW + 30_000 + MOVE_GRACE_MS, both)
       ?.room as RoomState;
     expect(cancelRoom(forfeited, 'white', NOW + 30_001, both)).toBeNull();
   });
@@ -115,7 +115,7 @@ describe('room summary for the games list', () => {
       cancelledBy: 'black',
       forfeitBy: null,
     });
-    const forfeited = expireTurn(playing(), NOW + 30_000, both)
+    const forfeited = expireTurn(playing(), NOW + 30_000 + MOVE_GRACE_MS, both)
       ?.room as RoomState;
     const side = summarize(forfeited).forfeitBy as Side;
     expect(['white', 'black']).toContain(side);

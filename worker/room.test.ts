@@ -13,6 +13,7 @@ import {
   CLOSE_EXPIRED,
   type CreateRoomResponse,
   type JoinRoomResponse,
+  MOVE_GRACE_MS,
   PROTOCOL_VERSION,
   type RoomSummary,
   type ServerMessage,
@@ -298,7 +299,7 @@ describe('move clock and names in the Durable Object', () => {
     }
   });
 
-  it('arms the alarm for the turn deadline once Black joins', async () => {
+  it('arms the alarm for the turn deadline plus the grace once Black joins', async () => {
     const { roomId } = await createRoom(1, { moveSeconds: 15 });
     const stub = env.ROOMS.get(env.ROOMS.idFromName(roomId));
     await join(roomId);
@@ -310,7 +311,7 @@ describe('move clock and names in the Durable Object', () => {
       }),
     );
     expect(deadline).toBeGreaterThan(Date.now());
-    expect(alarm).toBe(deadline);
+    expect(alarm).toBe((deadline ?? 0) + MOVE_GRACE_MS);
   });
 
   it('forfeits the mover when the alarm fires past the deadline', async () => {
@@ -321,7 +322,10 @@ describe('move clock and names in the Durable Object', () => {
     // The opening roll is random: whoever is on move is the one who forfeits.
     const mover = await runInDurableObject(stub, async (_instance, state) => {
       const room = await state.storage.get<RoomState>('room');
-      await state.storage.put('room', { ...room, deadline: Date.now() - 1 });
+      await state.storage.put('room', {
+        ...room,
+        deadline: Date.now() - MOVE_GRACE_MS - 1,
+      });
       return room?.match ? decisionOwner(room.match) : null;
     });
     await evictDurableObject(stub);

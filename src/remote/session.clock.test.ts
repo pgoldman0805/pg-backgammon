@@ -5,6 +5,7 @@
  */
 
 import { scriptedDice } from '../test/dice';
+import { MOVE_GRACE_MS } from './protocol';
 import { createRemoteSession, type RemoteSession } from './session';
 import { createLoopback, type Loopback } from './testing/loopback';
 
@@ -119,7 +120,7 @@ describe('move clock', () => {
     const clock = { now: 1_000_000 };
     const { lb, white, black } = await pair(15, clock);
     const mover = white.getState().match?.game.turn?.player;
-    clock.now += 15_000;
+    clock.now += 15_000 + MOVE_GRACE_MS;
     await lb.host.tick();
     await lb.flush();
     for (const session of [white, black]) {

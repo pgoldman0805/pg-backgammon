@@ -20,7 +20,7 @@ import {
   readPlayerName,
   writePlayerName,
 } from '../remote/playerPrefs';
-import type { Side } from '../remote/protocol';
+import { MOVE_GRACE_MS, type Side } from '../remote/protocol';
 import { writeSeat } from '../remote/seats';
 import { createRemoteSession } from '../remote/session';
 import { createLoopback, type Loopback } from '../remote/testing/loopback';
@@ -146,7 +146,7 @@ describe('move countdown', () => {
 describe('running out of time', () => {
   it('tells the player who timed out, and offers to leave', async () => {
     const { loop, clock } = await renderSeated('white', 15);
-    clock.now += 15_000;
+    clock.now += 15_000 + MOVE_GRACE_MS;
     await act(async () => {
       await loop.host.tick();
       await loop.flush();
@@ -158,7 +158,7 @@ describe('running out of time', () => {
 
   it('tells the other player they win, using the opponent name', async () => {
     const { loop, clock } = await renderSeated('black', 15, 'Alice');
-    clock.now += 15_000;
+    clock.now += 15_000 + MOVE_GRACE_MS;
     await act(async () => {
       await loop.host.tick();
       await loop.flush();

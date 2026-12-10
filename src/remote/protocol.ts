@@ -23,6 +23,12 @@ export interface RoomConfig {
 /** The per-turn clock choices offered at creation, in seconds (0 = off). */
 export const MOVE_SECONDS_PRESETS = [0, 15, 30, 60, 120] as const;
 export const DEFAULT_MOVE_SECONDS = 30;
+/**
+ * How long past the visible deadline the room still accepts the mover's
+ * frame before forfeiting, so a move sent with a second to spare is not lost
+ * to network latency. The countdown shows 0 during the grace.
+ */
+export const MOVE_GRACE_MS = 1000;
 
 export const MAX_NAME_LENGTH = 20;
 

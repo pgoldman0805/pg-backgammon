@@ -6,7 +6,11 @@
  */
 
 import { scriptedDice } from '../test/dice';
-import { PROTOCOL_VERSION, type ServerMessage } from './protocol';
+import {
+  MOVE_GRACE_MS,
+  PROTOCOL_VERSION,
+  type ServerMessage,
+} from './protocol';
 import { createRoom, type RoomState } from './roomCore';
 import { createRoomHost, type Sink } from './roomHost';
 
@@ -46,7 +50,7 @@ describe('room host clock', () => {
     host.attach('w-tok', white.sink);
     await host.join('b-tok');
     host.attach('b-tok', black.sink);
-    clock.now += 30_000;
+    clock.now += 30_000 + MOVE_GRACE_MS;
     await host.tick();
     expect(host.room).toMatchObject({ status: 'finished', forfeitBy: 'white' });
     for (const side of [white, black]) {
@@ -80,7 +84,7 @@ describe('room host clock', () => {
     host.attach('w-tok', white.sink);
     await host.join('b-tok');
     host.detach(white.sink);
-    clock.now += 15_000;
+    clock.now += 15_000 + MOVE_GRACE_MS;
     await host.tick();
     expect(host.room.forfeitBy).toBe('white');
   });
@@ -95,7 +99,7 @@ describe('room host clock', () => {
     });
     await host.join('b-tok');
     failing = true;
-    clock.now += 15_000;
+    clock.now += 15_000 + MOVE_GRACE_MS;
     await expect(host.tick()).rejects.toThrow('storage down');
     expect(host.room.status).toBe('playing');
     failing = false;

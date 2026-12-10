@@ -7,6 +7,7 @@ import { scriptedDice } from '../test/dice';
 import type { Presence, ServerMessage } from './protocol';
 import {
   FINISHED_TTL_MS,
+  MOVE_GRACE_MS,
   ROOM_TTL_MS,
   type Side,
   WAITING_TTL_MS,
@@ -21,6 +22,7 @@ import {
   type RoomEffect,
   type RoomState,
   summarize,
+  wakeAt,
 } from './roomCore';
 
 const NOW = 1_000_000;
@@ -193,20 +195,28 @@ describe('move clock', () => {
 
 describe('timeout forfeit', () => {
   const lateBy = (ms: number) => NOW + 30_000 + ms;
+  const movement = {
+    type: 'act',
+    action: { type: 'movement', from: 24, die: 6 },
+  } as const;
 
   it('is not due before the deadline', () => {
     expect(expireTurn(seated(30), NOW + 29_999, both)).toBeNull();
   });
 
-  it('forfeits the player on the move once the deadline passes', () => {
-    const step = expireTurn(seated(30), lateBy(0), both);
+  it('is not due within the grace after the deadline', () => {
+    expect(expireTurn(seated(30), lateBy(MOVE_GRACE_MS - 1), both)).toBeNull();
+  });
+
+  it('forfeits the player on the move once the grace has passed', () => {
+    const step = expireTurn(seated(30), lateBy(MOVE_GRACE_MS), both);
     expect(step).not.toBeNull();
     expect(step?.changed).toBe(true);
     expect(step?.room).toMatchObject({
       status: 'finished',
       forfeitBy: 'white',
       deadline: null,
-      finishedAt: lateBy(0),
+      finishedAt: lateBy(MOVE_GRACE_MS),
     });
     expect(snapshotIn(step?.effects ?? [], 'black')).toMatchObject({
       status: 'finished',
@@ -215,20 +225,32 @@ describe('timeout forfeit', () => {
     });
   });
 
-  it('refuses a move that arrives after the deadline and forfeits instead', () => {
-    const step = send(
-      seated(30),
-      'white',
-      { type: 'act', action: { type: 'movement', from: 24, die: 6 } },
-      lateBy(1),
-    );
+  it('accepts a move that arrives inside the grace', () => {
+    const step = send(seated(30), 'white', movement, lateBy(500));
+    expect(step.room.status).toBe('playing');
+    expect(step.room.match).not.toEqual(seated(30).match);
+  });
+
+  it('shows no time left during the grace', () => {
+    const step = send(seated(30), 'black', { type: 'resync' }, lateBy(500));
+    expect(snapshotIn(step.effects, 'black')?.msLeft).toBe(0);
+    expect(step.room.status).toBe('playing');
+  });
+
+  it('refuses a move that arrives after the grace and forfeits instead', () => {
+    const step = send(seated(30), 'white', movement, lateBy(MOVE_GRACE_MS));
     expect(step.room.status).toBe('finished');
     expect(step.room.forfeitBy).toBe('white');
     expect(step.room.match).toEqual(seated(30).match);
   });
 
   it('forfeits on any late message, even a resync', () => {
-    const step = send(seated(30), 'black', { type: 'resync' }, lateBy(5));
+    const step = send(
+      seated(30),
+      'black',
+      { type: 'resync' },
+      lateBy(MOVE_GRACE_MS + 5),
+    );
     expect(step.room.forfeitBy).toBe('white');
   });
 
@@ -242,28 +264,35 @@ describe('timeout forfeit', () => {
     ] as const) {
       room = send(room, 'white', { type: 'act', action }).room;
     }
-    const step = expireTurn(room, room.deadline ?? 0, both);
+    const step = expireTurn(room, (room.deadline ?? 0) + MOVE_GRACE_MS, both);
     expect(step?.room.forfeitBy).toBe('black');
   });
 
   it('never forfeits twice or after the room is finished', () => {
-    const done = expireTurn(seated(30), lateBy(0), both)?.room as RoomState;
+    const done = expireTurn(seated(30), lateBy(MOVE_GRACE_MS), both)
+      ?.room as RoomState;
     expect(expireTurn(done, lateBy(10_000), both)).toBeNull();
   });
 
   it('rejects further actions on a forfeited room as not-playing', () => {
-    const done = expireTurn(seated(30), lateBy(0), both)?.room as RoomState;
+    const done = expireTurn(seated(30), lateBy(MOVE_GRACE_MS), both)
+      ?.room as RoomState;
     const step = send(
       done,
       'black',
       { type: 'act', action: { type: 'roll' } },
-      lateBy(1),
+      lateBy(MOVE_GRACE_MS + 1),
     );
     expect(step.effects).toContainEqual({
       type: 'send',
       to: 'black',
       message: { type: 'rejected', seq: done.seq, reason: 'not-playing' },
     });
+  });
+
+  it('wakes the room at the deadline plus the grace', () => {
+    expect(wakeAt(seated(30))).toBe(NOW + 30_000 + MOVE_GRACE_MS);
+    expect(wakeAt(seated(0))).toBe(NOW + ROOM_TTL_MS);
   });
 });
 
