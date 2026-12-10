@@ -68,6 +68,10 @@ _Avoid_: Multiplayer
 The server-side home of one remote match: its configuration, two seats, the live match state and the dice. Identified by an unguessable id that is the whole of the invite link. Rooms expire.
 _Avoid_: Online game, lobby
 
+**Move clock**:
+The per-turn allowance in a remote match (15 to 120 seconds, or none), chosen by the host when creating the room and timed by the room, not the devices. The player on the move sees their own countdown; the other player does not. When it runs out, after a one-second grace for network delay, the player on the move forfeits the match.
+_Avoid_: Timer, time control, chess clock
+
 **Seat**:
 One of the two sides of a room (White or Black), held by whoever claimed it. Proof of holding a seat is a seat token the device keeps privately.
 

@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Stay on the Workers Free plan: SQLite-backed Durable Object class only (`new_sqlite_classes`), WebSocket Hibernation API, one storage `put` per accepted action, `setAlarm` only at creation, match end and from the alarm handler, no client heartbeats beyond protocol pings, `deleteAll` at expiry. (Spec: Cost analysis.)
+- Stay on the Workers Free plan: SQLite-backed Durable Object class only (`new_sqlite_classes`), WebSocket Hibernation API, one storage `put` per accepted action, `setAlarm` only at creation, join, a turn-deadline change, match end and from the alarm handler (see `alarmAfter` in roomCore), no client heartbeats beyond protocol pings, `deleteAll` at expiry. (Spec: Cost analysis.)
 - Remote v1 is match play only, lengths 1 to 25. Money sessions are not offered remotely.
 - No accounts, no names, no server-side user data beyond the live room record. Seat tokens never appear in a shared URL.
 - The server runs `src/rules` and `src/play/reduce.ts` unmodified. No second rules implementation.

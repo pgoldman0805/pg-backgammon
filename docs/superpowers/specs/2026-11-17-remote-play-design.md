@@ -69,18 +69,18 @@ Assumptions: a 7-point match of about 8 games, 50 turns per game, and about 4.3 
 | Worker requests | about 15 (create, join, summary, a dozen WebSocket upgrades across reconnects) | about 6,500 |
 | Durable Object requests | 1,800 / 20 + 15, about 105 | about 950 |
 | Durable Object duration | 1,800 handlers at roughly 5 ms each, about 9 s active, about 1.2 GB-s | about 10,000 |
-| SQLite rows written | one `put` per accepted action, about 1,800 | about 55 |
+| SQLite rows written | one `put` per accepted action, about 1,800, plus in a timed room one `setAlarm` per turn change, about 400: about 2,200 | about 45 |
 | SQLite rows read | one `get` per wake from hibernation, well under 100 | effectively unlimited |
 | Stored data | one room record, 20 to 50 KB, deleted at expiry | about 100,000 live rooms |
 
-The binding constraint is rows written: roughly 55 full 7-point matches per day across all players. A personal deployment with a handful of friends plays a few matches a day at most, which is under 10 percent of that limit. Everything else has two or more orders of magnitude of headroom.
+The binding constraint is rows written: roughly 45 full 7-point matches per day across all players (55 untimed). A personal deployment with a handful of friends plays a few matches a day at most, which is under 10 percent of that limit. Everything else has two or more orders of magnitude of headroom.
 
 ### Design rules that keep it there
 
 - Use the WebSocket Hibernation API (`ctx.acceptWebSocket`) so an idle room is not billed duration between moves. Serve keepalive pings through `setWebSocketAutoResponse`, which costs nothing.
 - One storage write per accepted action: the whole room record in one `put`. Never write on `hello`, `resync`, presence changes or rejected actions.
 - Keep the room record in memory after the first `get` and reread only on wake from hibernation.
-- Set the expiry alarm on room creation, on match end, and from the alarm handler itself (rescheduling when the room is still active). Never per action, since each `setAlarm` is a row written.
+- Set the alarm on room creation, on join, whenever an accepted action moves the turn deadline (a timed room: once per turn change, never per movement inside a turn), on match end, forfeit or cancel, and from the alarm handler itself (rescheduling when the room is still active). Never on `hello`, `resync`, presence changes, rejected actions or refused cancels, since each `setAlarm` is a row written. An untimed room's expiry is not re-armed per action: the alarm handler reschedules it when it fires and finds the room still active. The pure `alarmAfter(before, after)` in `roomCore.ts` is the one place this is decided (fix pass, 2026-12-10).
 - `deleteAll` at expiry so stored data stays bounded by live rooms.
 - No heartbeat messages from the client beyond protocol pings. Presence comes from socket open and close events.
 - If a storage write fails (including the daily limit), the room does not broadcast the action and tells the sender `busy`; the client shows "The game service is busy, try again shortly" and the match state stays consistent on both sides.
@@ -163,6 +163,10 @@ Room behaviour:
 - `resync` requests are answered with the same snapshot.
 - Presence: when a socket opens or closes the room broadcasts `{ type: 'presence', white: boolean, black: boolean }`.
 - Rate limiting and abuse: room creation is an unauthenticated endpoint. v1 accepts this for a personal deployment behind an obscure hostname; the builder should put a Cloudflare rate limiting rule on `POST /api/rooms` if one is available on the plan, and the Durable Object caps room count only by expiry.
+
+### Move clock (added 2026-12-09, grace 2026-12-10)
+
+The host may give each turn an allowance (`moveSeconds`: 15, 30, 60 or 120 seconds, or none). The room stamps a `deadline` when the decision passes to a different player and clears it when nobody is on the move; actions inside one turn keep the deadline. Every snapshot and `applied` frame carries `msLeft` so the mover's device can count down; the opponent sees no countdown. The room's clock is the authority: a frame arriving after `deadline + MOVE_GRACE_MS` (one second, for network delay) settles the lapsed turn first, and the alarm fires at the same instant when no frame arrives. The player on the move forfeits the match (`forfeitBy`, status `finished`); the room then takes no further actions and the clients send none. Protocol version 2 carries these fields; a version-1 client is closed with `CLOSE_VERSION`.
 
 ### Shared reducer
 
