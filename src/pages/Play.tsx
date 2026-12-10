@@ -83,6 +83,7 @@ import {
   points,
   RESIGN_LABEL,
   setupFromConfig,
+  sideName,
   statusText,
   storedMatchName,
 } from './play/playFormat';
@@ -658,7 +659,7 @@ export function Play({
     return (
       <PlayDialog labelledBy={dialogTitleId} describedBy={dialogDescId}>
         <p className="setup-title" id={dialogTitleId}>
-          {current.gameResult ? gameEndText(current.gameResult) : ''}
+          {current.gameResult ? gameEndText(current.gameResult, roomNames) : ''}
         </p>
         <p className="score-line" id={dialogDescId}>
           White {current.score.white} · Black {current.score.black}
@@ -687,7 +688,7 @@ export function Play({
     return (
       <PlayDialog labelledBy={dialogTitleId}>
         <p className="setup-title" id={dialogTitleId}>
-          {playerName(winner)} wins the match {current.score[winner]}–
+          {sideName(winner, roomNames)} wins the match {current.score[winner]}–
           {current.score[opponent(winner)]}
         </p>
         <ol className="match-games">
@@ -868,7 +869,8 @@ export function Play({
     </div>
   );
 
-  const status = statusText(match ?? null, thinking, setup.mode);
+  const roomNames = seated?.connection.names ?? null;
+  const status = statusText(match ?? null, thinking, setup.mode, roomNames);
   const xgid = currentXgid(match ?? null);
 
   return (

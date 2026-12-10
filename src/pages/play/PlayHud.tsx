@@ -88,7 +88,9 @@ export function PlayHud({
         className={`player-chip ${actor === 'white' ? 'player-chip--active' : ''}`}
       >
         <span className="chip-swatch chip-swatch--white" aria-hidden="true" />
-        <span className="chip-name">{nameOf('white')}</span>
+        <span className="chip-name">
+          <bdi>{nameOf('white')}</bdi>
+        </span>
         {/* biome-ignore lint/a11y/useSemanticElements: a labelled inline stat; fieldset/section would be wrong semantics */}
         <span className="chip-pips" role="group" aria-label="White pip count">
           <GlossaryTerm id="pips">{pipCount(board, 'white')}</GlossaryTerm>
@@ -178,7 +180,9 @@ export function PlayHud({
         className={`player-chip player-chip--mirror ${actor === 'black' ? 'player-chip--active' : ''}`}
       >
         <span className="chip-swatch chip-swatch--black" aria-hidden="true" />
-        <span className="chip-name">{nameOf('black')}</span>
+        <span className="chip-name">
+          <bdi>{nameOf('black')}</bdi>
+        </span>
         {vsComputer && (
           <span className="chip-tag">
             {difficultyLabel(difficulty)}

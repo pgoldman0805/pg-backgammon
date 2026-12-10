@@ -156,11 +156,17 @@ export function OnlineGames({ api }: { api: RemoteApi }) {
           <li key={game.roomId} className="online-game">
             <div className="online-game-info">
               <span className="online-game-match">
-                {state.kind === 'room'
-                  ? `${state.summary.config.length}-point match vs ${
-                      opponentName(state.summary, game.seat.side) ?? 'a friend'
-                    }`
-                  : 'Online match'}
+                {state.kind === 'room' ? (
+                  <>
+                    {state.summary.config.length}-point match vs{' '}
+                    <bdi>
+                      {opponentName(state.summary, game.seat.side) ??
+                        'a friend'}
+                    </bdi>
+                  </>
+                ) : (
+                  'Online match'
+                )}
               </span>
               <span
                 className={`online-game-status${yours ? ' online-game-status--yours' : ''}`}

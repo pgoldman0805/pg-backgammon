@@ -16,6 +16,7 @@ import {
   NOVICE_SETUP,
   RETURNING_FALLBACK,
 } from '../../play/settings';
+import type { PlayerNames } from '../../remote/protocol';
 import {
   type MatchGameResult,
   type MatchState,
@@ -196,14 +197,26 @@ export function points(n: number): string {
 }
 
 /** How the finished game ended, e.g. "White wins a gammon — 2 points." */
-export function gameEndText(result: MatchGameResult): string {
+/**
+ * How a player is named in running text: the display name a remote room
+ * knows for that side, else the colour.
+ */
+export function sideName(player: Player, names?: PlayerNames | null): string {
+  return names?.[player] ?? playerName(player);
+}
+
+export function gameEndText(
+  result: MatchGameResult,
+  names?: PlayerNames | null,
+): string {
+  const who = (player: Player) => sideName(player, names);
   switch (result.end) {
     case 'checkers':
-      return `${playerName(result.winner)} wins a ${KIND_TEXT[result.kind]} — ${points(result.points)}.`;
+      return `${who(result.winner)} wins a ${KIND_TEXT[result.kind]} — ${points(result.points)}.`;
     case 'pass':
-      return `${playerName(opponent(result.winner))} passes the double — ${playerName(result.winner)} wins ${points(result.points)}.`;
+      return `${who(opponent(result.winner))} passes the double — ${who(result.winner)} wins ${points(result.points)}.`;
     case 'resignation':
-      return `${playerName(opponent(result.winner))} resigns a ${KIND_TEXT[result.kind]} — ${playerName(result.winner)} wins ${points(result.points)}.`;
+      return `${who(opponent(result.winner))} resigns a ${KIND_TEXT[result.kind]} — ${who(result.winner)} wins ${points(result.points)}.`;
   }
 }
 
@@ -211,6 +224,7 @@ export function statusText(
   match: MatchState | null,
   thinking: boolean,
   mode: PlayMode,
+  names?: PlayerNames | null,
 ): string {
   if (!match) {
     return '';
@@ -218,6 +232,7 @@ export function statusText(
   if (thinking) {
     return 'Black is thinking…';
   }
+  const who = (player: Player) => sideName(player, names);
   const considering = (responder: Player) =>
     mode === 'computer' && responder === 'black'
       ? ' Black is considering…'
@@ -225,23 +240,23 @@ export function statusText(
   switch (match.phase) {
     case 'match-over': {
       const winner = match.winner ?? 'white';
-      return `${playerName(winner)} wins the match ${match.score[winner]}–${match.score[opponent(winner)]}.`;
+      return `${who(winner)} wins the match ${match.score[winner]}–${match.score[opponent(winner)]}.`;
     }
     case 'game-over':
-      return match.gameResult ? gameEndText(match.gameResult) : '';
+      return match.gameResult ? gameEndText(match.gameResult, names) : '';
     case 'cube-offered': {
       const doubler = match.toRoll ?? 'white';
-      return `${playerName(doubler)} doubles to ${match.cube.value * 2}.${considering(opponent(doubler))}`;
+      return `${who(doubler)} doubles to ${match.cube.value * 2}.${considering(opponent(doubler))}`;
     }
     case 'resign-offered': {
       const pending = match.pendingResignation;
       if (!pending) {
         return '';
       }
-      return `${playerName(pending.by)} offers to resign a ${KIND_TEXT[pending.kind]}.${considering(opponent(pending.by))}`;
+      return `${who(pending.by)} offers to resign a ${KIND_TEXT[pending.kind]}.${considering(opponent(pending.by))}`;
     }
     case 'pre-roll':
-      return `${playerName(match.toRoll ?? 'white')} to roll.`;
+      return `${who(match.toRoll ?? 'white')} to roll.`;
     case 'turn': {
       const turn = match.game.turn;
       if (!turn) {
@@ -249,12 +264,12 @@ export function statusText(
       }
       const dice = `${turn.roll[0]} and ${turn.roll[1]}`;
       if (isDance(match.game)) {
-        return `${playerName(turn.player)} rolled ${dice} — no legal plays.`;
+        return `${who(turn.player)} rolled ${dice} — no legal plays.`;
       }
       if (forcedPlay(match.game)) {
-        return `${playerName(turn.player)} to play ${dice} — only one legal play.`;
+        return `${who(turn.player)} to play ${dice} — only one legal play.`;
       }
-      return `${playerName(turn.player)} to play ${dice}.`;
+      return `${who(turn.player)} to play ${dice}.`;
     }
   }
 }

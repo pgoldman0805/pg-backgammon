@@ -112,14 +112,23 @@ async function renderSeated(
 }
 
 describe('names in the HUD', () => {
-  it('shows both players by name once seated', async () => {
+  it('shows both players by name once seated, each in its own bidi isolate', async () => {
     writePlayerName('Alice');
     await renderSeated('white', undefined, 'Bob');
-    const chips = document.querySelectorAll('.chip-name');
+    const chips = document.querySelectorAll('.chip-name > bdi');
     expect([...chips].map((chip) => chip.textContent)).toEqual([
       'Alice',
       'Bob',
     ]);
+  });
+
+  it('names the mover on the status line', async () => {
+    writePlayerName('Alice');
+    await renderSeated('white', undefined, 'Bob');
+    // Opening roll 6-3: White (Alice) is on move.
+    expect(document.querySelector('.play-status')?.textContent).toMatch(
+      /^Alice to play 6 and 3\./,
+    );
   });
 
   it('falls back to the colours when nobody set a name', async () => {

@@ -94,4 +94,19 @@ describe('statusText', () => {
     expect(statusText(match, false, 'hotseat')).toBe('White doubles to 2.');
     expect(statusText(match, false, 'remote')).toBe('White doubles to 2.');
   });
+
+  it('uses the names a remote room knows, and the colours otherwise', () => {
+    const match = whiteDoubles();
+    const names = { white: 'Alice', black: null };
+    expect(statusText(match, false, 'remote', names)).toBe(
+      'Alice doubles to 2.',
+    );
+    const opening = startMatch(7, scriptedDice(1, 3));
+    expect(statusText(opening, false, 'remote', names)).toBe(
+      'Black to play 1 and 3.',
+    );
+    expect(
+      statusText(opening, false, 'remote', { white: null, black: 'Bob' }),
+    ).toBe('Bob to play 1 and 3.');
+  });
 });
