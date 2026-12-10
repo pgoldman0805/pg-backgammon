@@ -10,7 +10,12 @@
 import type { PlayAction } from '../play/reduce';
 import type { Die, MatchState, Player } from '../rules';
 
-export const PROTOCOL_VERSION = 1;
+/**
+ * Bumped whenever an older client could misread the room. v2: display names,
+ * the per-turn move clock (msLeft, forfeitBy) and cancelledBy; a v1 client in a
+ * timed room would have timed out without ever seeing a countdown.
+ */
+export const PROTOCOL_VERSION = 2;
 
 export type Side = Player;
 

@@ -175,6 +175,19 @@ describe('room host', () => {
     expect(current.received.map((m) => m.type)).toEqual(['snapshot']);
   });
 
+  it('closes a version-1 client (before the clock and names) with CLOSE_VERSION', async () => {
+    const host = makeHost();
+    const old = fakeSink();
+    host.attach('w-tok', old.sink);
+    old.received.length = 0;
+    await host.message(
+      old.sink,
+      JSON.stringify({ type: 'hello', version: 1 }),
+    );
+    expect(old.closed).toEqual([CLOSE_VERSION]);
+    expect(old.received).toEqual([]);
+  });
+
   it('ignores act frames whose action is malformed', async () => {
     const host = makeHost();
     const white = fakeSink();
