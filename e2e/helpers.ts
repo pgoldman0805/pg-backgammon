@@ -17,6 +17,17 @@ export interface MatchSetup {
   readonly tutor?: boolean;
 }
 
+/** The three buttons on the game mode chooser, as the page labels them. */
+export type ModeLabel =
+  | 'Player vs computer'
+  | 'Player vs player (over the board)'
+  | 'Player vs player (remote)';
+
+/** Pick a game mode on the chooser; the mode's setup step opens. */
+export async function chooseMode(page: Page, mode: ModeLabel): Promise<void> {
+  await page.getByRole('button', { name: mode }).click();
+}
+
 /** Configure the setup card and start a vs-computer match as White. */
 export async function startComputerMatch(
   page: Page,
@@ -26,6 +37,7 @@ export async function startComputerMatch(
     tutor = false,
   }: MatchSetup = {},
 ): Promise<void> {
+  await chooseMode(page, 'Player vs computer');
   await page.getByRole('radio', { name: difficulty }).check();
   await page.getByLabel('Match length').selectOption({ label: length });
   // Drive Tutor mode to exactly the requested state: a newcomer's first few
@@ -36,7 +48,7 @@ export async function startComputerMatch(
   if (tutor !== tutorOn) {
     await switchButton.click();
   }
-  await page.getByRole('button', { name: 'Play as White' }).click();
+  await page.getByRole('button', { name: 'Start match' }).click();
 }
 
 /** True when the given locator is visible right now (no waiting). */

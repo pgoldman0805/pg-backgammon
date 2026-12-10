@@ -22,7 +22,7 @@ test('golden path: play a match, review it, see puzzles', async ({ page }) => {
   //     (a newcomer's first matches now default it on — ticket 31). ---------
   await page.goto('/');
   await expect(
-    page.getByRole('button', { name: 'Play as White' }),
+    page.getByRole('button', { name: 'Player vs computer' }),
   ).toBeVisible();
   await startComputerMatch(page, { difficulty: 'Beginner', length: '1 point' });
 

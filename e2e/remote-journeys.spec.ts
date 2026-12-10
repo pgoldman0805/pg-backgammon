@@ -17,6 +17,7 @@
 
 import { mkdirSync } from 'node:fs';
 import { type Browser, expect, type Page, test } from '@playwright/test';
+import { chooseMode } from './helpers';
 
 const SHOTS = '.scratch/remote-ui';
 
@@ -50,6 +51,7 @@ async function createRoom(
   options: { name?: string; seconds?: string; length?: string } = {},
 ): Promise<string> {
   await page.goto('/');
+  await chooseMode(page, 'Player vs player (remote)');
   await page
     .getByLabel('Match length')
     .selectOption({ label: options.length ?? '1 point' });
@@ -61,7 +63,7 @@ async function createRoom(
       .getByRole('combobox', { name: 'Time per turn' })
       .selectOption(options.seconds);
   }
-  await page.getByRole('button', { name: 'Play a friend online' }).click();
+  await page.getByRole('button', { name: 'Create online game' }).click();
   await expect(page).toHaveURL(/\/play\/[a-z2-7]{20}$/);
   return page.getByRole('textbox', { name: 'Invite link' }).inputValue();
 }

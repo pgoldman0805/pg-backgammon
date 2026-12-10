@@ -105,9 +105,9 @@ test('service worker activates; app shell and engine work fully offline', async 
   // The app shell boots offline: reload lands on the Play setup card, and
   // the page is service-worker-controlled (nothing else could have served it).
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play as White' })).toBeVisible(
-    { timeout: 30_000 },
-  );
+  await expect(
+    page.getByRole('button', { name: 'Player vs computer' }),
+  ).toBeVisible({ timeout: 30_000 });
   expect(
     await page.evaluate(() => navigator.serviceWorker.controller !== null),
   ).toBe(true);

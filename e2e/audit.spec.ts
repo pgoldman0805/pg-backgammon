@@ -17,7 +17,12 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { moveOnce, playUntilMatchOver, startComputerMatch } from './helpers';
+import {
+  chooseMode,
+  moveOnce,
+  playUntilMatchOver,
+  startComputerMatch,
+} from './helpers';
 
 const AUDIT_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -345,7 +350,7 @@ test('visual audit: every area, both themes, desktop through phone', async ({
   // --- Play setup card (fresh app) ---------------------------------------
   await page.goto('/');
   await expect(
-    page.getByRole('button', { name: 'Play as White' }),
+    page.getByRole('button', { name: 'Player vs computer' }),
   ).toBeVisible();
 
   // Ticket 30: the first-run primer nudge greets a brand-new user above the
@@ -506,10 +511,11 @@ test('visual audit: every area, both themes, desktop through phone', async ({
   await page.getByRole('radio', { name: 'Classic' }).click();
   await expect(page.locator('html')).not.toHaveAttribute('data-board-style');
 
-  // --- The cube dialog (hot-seat: both sides are ours to drive) ----------
+  // --- The cube dialog (over the board: both sides are ours to drive) -----
   await page.getByRole('link', { name: 'Play' }).click();
+  await chooseMode(page, 'Player vs player (over the board)');
   await page.getByLabel('Match length').selectOption({ label: '3 points' });
-  await page.getByRole('button', { name: 'Hot-seat match' }).click();
+  await page.getByRole('button', { name: 'Start match' }).click();
   const doubleDeadline = Date.now() + 90_000;
   while (Date.now() < doubleDeadline) {
     const dbl = page.getByRole('button', { name: /^Double to/ });

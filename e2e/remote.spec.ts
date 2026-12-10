@@ -13,7 +13,7 @@
  */
 
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { playRemoteUntilMatchOver } from './helpers';
+import { chooseMode, playRemoteUntilMatchOver } from './helpers';
 
 const WAITING = 'Waiting for your opponent to join';
 
@@ -27,8 +27,9 @@ async function openRoom(
   const black = await blackCtx.newPage();
 
   await white.goto('/');
+  await chooseMode(white, 'Player vs player (remote)');
   await white.getByLabel('Match length').selectOption({ label: '1 point' });
-  await white.getByRole('button', { name: 'Play a friend online' }).click();
+  await white.getByRole('button', { name: 'Create online game' }).click();
   await expect(white).toHaveURL(/\/play\/[a-z2-7]{20}$/);
   const link = await white
     .getByRole('textbox', { name: 'Invite link' })
