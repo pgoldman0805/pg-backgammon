@@ -1,17 +1,11 @@
 /**
- * Finish race and the auto-roll toggle in a remote game: the controls a
- * player has over their own side only. The race autopilot plays the local
- * seat's turns through the room; it never touches the opponent's, and it lets
- * go when the connection drops.
+ * The auto-roll toggle in a remote game, and the absence of Finish race: the
+ * race autopilot plays with the full-strength engine, which the remote-play
+ * design keeps out of games against a human (a non-goal), so its button never
+ * appears in a room, race or not.
  */
 
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { createFakeEngine } from '../engine/fake';
 import { AUTO_ROLL_KEY } from '../play/settings';
@@ -121,16 +115,15 @@ async function settle(loop: Loopback) {
 }
 
 const finishRace = () => screen.queryByRole('button', { name: 'Finish race' });
-const plays = (loop: Loopback) =>
-  loop.host.room.match?.game.record.plays.length ?? 0;
 
 describe('Finish race in a remote game', () => {
-  it('is offered, unpressed, once the position is a race', async () => {
+  it('is not offered, even in a pure race on my turn', async () => {
     await renderRace('white', 'white');
-    expect(finishRace()).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Commit play' })).toBeDisabled();
+    expect(finishRace()).toBeNull();
   });
 
-  it('is absent from a contact position', async () => {
+  it('is not offered from a contact position either', async () => {
     const loop = createLoopback({ length: 5 }, scriptedDice(6, 3, 5, 2));
     await loop.join();
     writeSeat(ROOM, { side: 'white', token: loop.whiteToken });
@@ -151,38 +144,6 @@ describe('Finish race in a remote game', () => {
     );
     await settle(loop);
     expect(finishRace()).toBeNull();
-  });
-
-  it('plays my turn through the room when pressed', async () => {
-    const { loop } = await renderRace('white', 'white');
-    fireEvent.click(screen.getByRole('button', { name: 'Finish race' }));
-    await waitFor(() => expect(plays(loop)).toBeGreaterThanOrEqual(1));
-    await settle(loop);
-    expect(loop.host.room.match?.game.record.plays[0].player).toBe('white');
-  });
-
-  it("never plays the opponent's turn", async () => {
-    const { loop } = await renderRace('white', 'black');
-    fireEvent.click(screen.getByRole('button', { name: 'Finish race' }));
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
-    await settle(loop);
-    expect(plays(loop)).toBe(0);
-    expect(finishRace()).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('lets go when the connection drops', async () => {
-    const { loop, drop } = await renderRace('white', 'black');
-    fireEvent.click(screen.getByRole('button', { name: 'Finish race' }));
-    expect(finishRace()).toHaveAttribute('aria-pressed', 'true');
-    await act(async () => {
-      drop();
-    });
-    await settle(loop);
-    await waitFor(() =>
-      expect(finishRace()).toHaveAttribute('aria-pressed', 'false'),
-    );
   });
 });
 

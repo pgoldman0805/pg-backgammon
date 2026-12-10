@@ -322,13 +322,11 @@ export function Play({
     };
   }, [store, localSides, stepMs]);
 
-  // The race autopilot (spec story 59) plays the local seat of a vs-computer
-  // or remote match — in hot-seat its button never appears and no controller
-  // runs. In a remote room its moves travel through the session like a
-  // click would, and it only ever acts on this seat's own turns.
-  const autopilotPlayer: Player | null = vsComputer
-    ? 'white'
-    : (seated?.side ?? null);
+  // The race autopilot (spec story 59) plays White in a vs-computer match
+  // only. It runs the full-strength engine, which the remote-play design keeps
+  // out of games against a human (a non-goal), and over the board the button
+  // never appears either; in both, no controller runs.
+  const autopilotPlayer: Player | null = vsComputer ? 'white' : null;
   useEffect(() => {
     if (!autopilotPlayer) {
       setAutopilotOn(false);
@@ -403,10 +401,10 @@ export function Play({
 
   const board = game?.board ?? initialBoard();
   // The race autopilot's moment (spec story 59): a vs-computer Race with the
-  // game still live. Everywhere else — contact, hot-seat, a settled game —
-  // the button stays out of the controls.
+  // game still live. Everywhere else — contact, over the board, a remote
+  // room, a settled game — the button stays out of the controls.
   const autopilotAvailable =
-    (vsComputer || seated != null) &&
+    vsComputer &&
     match != null &&
     phase !== 'game-over' &&
     phase !== 'match-over' &&
@@ -446,13 +444,6 @@ export function Play({
     seated != null &&
     (seated.connection.status !== 'open' ||
       seated.connection.roomStatus !== 'playing');
-  // A dropped connection hands the wheel back: an action sent into a dead
-  // socket would be lost, and the autopilot would wait on it forever.
-  useEffect(() => {
-    if (remoteBlocked) {
-      autopilotRef.current?.stop();
-    }
-  }, [remoteBlocked]);
 
   // A takeback can land while the engine thinks: the moment the decision is
   // the human's again, the stale in-flight think is no longer worth showing.
