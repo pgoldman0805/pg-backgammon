@@ -90,6 +90,23 @@ export function currentXgid(match: MatchState | null): string | null {
 export type PlayMode = 'computer' | 'hotseat' | 'remote';
 
 /**
+ * The chooser's name for each mode. The stored id `hotseat` keeps its name
+ * for old saved matches; people see "over the board" (GLOSSARY).
+ */
+export const MODE_LABEL: Readonly<Record<PlayMode, string>> = {
+  computer: 'Player vs computer',
+  hotseat: 'Player vs player (over the board)',
+  remote: 'Player vs player (remote)',
+};
+
+/** The one start button's label on the setup step, per mode. */
+export const START_LABEL: Readonly<Record<PlayMode, string>> = {
+  computer: 'Start match',
+  hotseat: 'Start match',
+  remote: 'Create online game',
+};
+
+/**
  * The sides the human at this screen controls: White against the computer,
  * both in hot-seat, and in a remote room only the seat they took (none until
  * the seat is known).
@@ -166,16 +183,12 @@ export function storedMatchName(stored: StoredMatch): string {
   }
   const opponentName =
     config.mode === 'hotseat'
-      ? 'hot-seat'
+      ? 'over the board'
       : `vs ${difficultyLabel(config.difficulty ?? 'casual')}`;
   if (config.gameType === 'money') {
-    return config.mode === 'hotseat'
-      ? 'Money session (hot-seat)'
-      : `Money session vs ${difficultyLabel(config.difficulty ?? 'casual')}`;
+    return `Money session ${opponentName}`;
   }
-  return config.mode === 'hotseat'
-    ? `${config.length}-point hot-seat match`
-    : `${config.length}-point match ${opponentName}`;
+  return `${config.length}-point match ${opponentName}`;
 }
 
 export function points(n: number): string {

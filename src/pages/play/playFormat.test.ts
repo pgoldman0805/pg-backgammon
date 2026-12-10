@@ -13,10 +13,26 @@ import type { StoredMatch } from '../../storage';
 import { scriptedDice } from '../../test/dice';
 import {
   localSidesFor,
+  MODE_LABEL,
   setupFromConfig,
+  START_LABEL,
   statusText,
   storedMatchName,
 } from './playFormat';
+
+describe('MODE_LABEL', () => {
+  it('names the three modes for the chooser', () => {
+    expect(MODE_LABEL.computer).toBe('Player vs computer');
+    expect(MODE_LABEL.hotseat).toBe('Player vs player (over the board)');
+    expect(MODE_LABEL.remote).toBe('Player vs player (remote)');
+  });
+
+  it('labels the start button per mode', () => {
+    expect(START_LABEL.computer).toBe('Start match');
+    expect(START_LABEL.hotseat).toBe('Start match');
+    expect(START_LABEL.remote).toBe('Create online game');
+  });
+});
 
 describe('localSidesFor', () => {
   it.each([
@@ -47,6 +63,17 @@ describe('storedMatchName', () => {
   it('names a remote match as played online', () => {
     const stored = { config: { mode: 'remote', length: 7 } } as StoredMatch;
     expect(storedMatchName(stored)).toBe('7-point match online');
+  });
+
+  it('names an over-the-board match without jargon', () => {
+    const match = {
+      config: { mode: 'hotseat', length: 5 },
+    } as StoredMatch;
+    expect(storedMatchName(match)).toBe('5-point match over the board');
+    const money = {
+      config: { mode: 'hotseat', length: 0, gameType: 'money' },
+    } as StoredMatch;
+    expect(storedMatchName(money)).toBe('Money session over the board');
   });
 });
 

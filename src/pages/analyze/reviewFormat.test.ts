@@ -14,6 +14,13 @@ describe('matchName', () => {
     expect(matchName(stored)).toBe('7-point match online');
   });
 
+  it('names an over-the-board match without jargon', () => {
+    const stored = storedMatchFixture({
+      config: { length: 5, mode: 'hotseat' },
+    });
+    expect(matchName(stored)).toBe('5-point match over the board');
+  });
+
   it('keeps the vs-computer phrasing', () => {
     const stored = storedMatchFixture({
       config: { length: 5, mode: 'computer', difficulty: 'expert' },

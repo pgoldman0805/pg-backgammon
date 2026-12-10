@@ -39,7 +39,7 @@ export function storedPlayers(stored: StoredMatch): MatPlayers | undefined {
   return undefined;
 }
 
-/** "5-point match vs Casual" / "5-point hot-seat match". */
+/** "5-point match vs Casual" / "5-point match over the board". */
 export function matchName(stored: StoredMatch): string {
   const length = `${stored.config.length}-point`;
   if (stored.config.mode === 'imported') {
@@ -49,7 +49,7 @@ export function matchName(stored: StoredMatch): string {
     }`;
   }
   if (stored.config.mode === 'hotseat') {
-    return `${length} hot-seat match`;
+    return `${length} match over the board`;
   }
   if (stored.config.mode === 'remote') {
     return `${length} match online`;

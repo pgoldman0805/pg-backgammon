@@ -620,7 +620,7 @@ export function Progress({ storage: injectedStorage }: ProgressProps = {}) {
           <p className="progress-empty-lead">No analyzed matches yet.</p>
           {rows.length > 0 && (
             <p>
-              None of your matches can be scored yet: hot-seat matches and
+              None of your matches can be scored yet: over-the-board matches and
               tutor-assisted games are excluded, in-progress matches count once
               finished, and a finished match is analyzed the first time it is
               opened in Analyze.

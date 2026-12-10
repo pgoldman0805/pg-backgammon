@@ -122,7 +122,7 @@ All game history, analysis, and puzzle progress persist in IndexedDB. Desktop-fi
 ## Out of Scope (v1)
 
 - Money play, Jacoby rule, beavers; variants (Nackgammon, Hypergammon, Acey-deucey)
-- Accounts (remote play and its relay-only backend added 2026-11-17, ADR-0004; hot-seat remains incidental)
+- Accounts (remote play and its relay-only backend added 2026-11-17, ADR-0004; over-the-board play remains incidental)
 - Rollout analysis (deeper on-demand analysis is bounded-ply only)
 - Spaced repetition scheduling for puzzles (retry queue only)
 - Phone layout, PWA/offline install, sounds, clocks/time controls, localization (English only)

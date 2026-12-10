@@ -56,8 +56,12 @@ Reverting checker movements within the current turn, before the play is committe
 **Takeback**:
 Reverting a committed play after seeing its consequences. Available only in Tutor mode, so games played without it stay valid for progress stats.
 
+**Over the board**:
+A match between two people sharing one device, taking turns at the same screen. Mode `hotseat` in storage (the former name); the UI says "Player vs player (over the board)".
+_Avoid_: Hot-seat, local multiplayer
+
 **Remote match**:
-A match between two people on two devices, relayed through a room. Mode `remote`, beside `computer` and `hotseat`. Match play only (no money play).
+A match between two people on two devices, relayed through a room. Mode `remote`, beside `computer` and `hotseat` (over the board). Match play only (no money play).
 _Avoid_: Multiplayer
 
 **Room**:

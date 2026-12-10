@@ -46,7 +46,7 @@ function finishedMatch(): StoredMatch {
   });
 }
 
-/** An in-progress 5-point hot-seat match at White 2 - Black 1. */
+/** An in-progress 5-point over-the-board match at White 2 - Black 1. */
 function liveMatch(): StoredMatch {
   const match = createMatch({
     length: 5,
@@ -120,7 +120,7 @@ describe('match history list', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('White 2 · Black 1')).toBeInTheDocument();
     expect(
-      screen.getByText(/5-point hot-seat match, last played .*2026/),
+      screen.getByText(/5-point match over the board, last played .*2026/),
     ).toBeInTheDocument();
     expect(screen.getByText('In progress')).toBeInTheDocument();
   });
@@ -292,7 +292,7 @@ describe('ledger overflow menu and sort/filter', () => {
 
     await user.type(
       screen.getByRole('searchbox', { name: /filter matches/i }),
-      'hot-seat',
+      'over the board',
     );
 
     expect(screen.queryByText('White wins 1–0')).not.toBeInTheDocument();
