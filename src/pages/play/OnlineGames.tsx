@@ -6,7 +6,7 @@
  * already ended can simply be removed from the list.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { RemoteApi } from '../../remote/api';
 import type { RoomSummary, Side } from '../../remote/protocol';
@@ -16,6 +16,8 @@ type Checked =
   | { kind: 'loading' }
   | { kind: 'error' }
   | { kind: 'gone' }
+  /** The room refused this seat's token: the game goes on without us. */
+  | { kind: 'no-seat' }
   | { kind: 'room'; summary: RoomSummary };
 
 interface Game {
@@ -39,6 +41,13 @@ export function describeGame(
   }
   if (checked.kind === 'error') {
     return { text: "Couldn't check this game", live: true, yours: false };
+  }
+  if (checked.kind === 'no-seat') {
+    return {
+      text: 'This device no longer holds a seat in this game',
+      live: false,
+      yours: false,
+    };
   }
   if (checked.kind === 'gone' || checked.summary.status === 'expired') {
     return { text: 'This game has ended', live: false, yours: false };
@@ -81,18 +90,30 @@ export function OnlineGames({ api }: { api: RemoteApi }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
+  /** Rooms with a check in flight; a second visibility flip waits for it. */
+  const inFlight = useRef(new Set<string>());
+
   const check = useCallback(
     (list: readonly Game[]) => {
       for (const { roomId } of list) {
-        api.getRoom(roomId).then(
-          (summary) =>
-            setChecked((prev) => ({
-              ...prev,
-              [roomId]: summary ? { kind: 'room', summary } : { kind: 'gone' },
-            })),
-          () =>
-            setChecked((prev) => ({ ...prev, [roomId]: { kind: 'error' } })),
-        );
+        if (inFlight.current.has(roomId)) {
+          continue;
+        }
+        inFlight.current.add(roomId);
+        api
+          .getRoom(roomId)
+          .then(
+            (summary) =>
+              setChecked((prev) => ({
+                ...prev,
+                [roomId]: summary
+                  ? { kind: 'room', summary }
+                  : { kind: 'gone' },
+              })),
+            () =>
+              setChecked((prev) => ({ ...prev, [roomId]: { kind: 'error' } })),
+          )
+          .finally(() => inFlight.current.delete(roomId));
       }
     },
     [api],
@@ -122,8 +143,15 @@ export function OnlineGames({ api }: { api: RemoteApi }) {
     setBusy(game.roomId);
     setFailed(null);
     try {
-      await api.cancelRoom(game.roomId, game.seat.token);
-      forget(game.roomId);
+      const result = await api.cancelRoom(game.roomId, game.seat.token);
+      if (result === 'forbidden') {
+        // Nothing was cancelled: the opponent plays on without us. Say so
+        // rather than quietly dropping the row as if it had worked.
+        setChecked((prev) => ({ ...prev, [game.roomId]: { kind: 'no-seat' } }));
+        setConfirming(null);
+      } else {
+        forget(game.roomId);
+      }
     } catch {
       setFailed(game.roomId);
     } finally {

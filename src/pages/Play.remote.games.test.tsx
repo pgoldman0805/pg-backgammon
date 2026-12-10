@@ -321,6 +321,47 @@ describe('Your online games', () => {
     ).toBeVisible();
   });
 
+  it('a cancel the server refuses says the seat is gone and offers Remove', async () => {
+    writeSeat('aaaaaaaaaaaaaaaaaaaa', { side: 'white', token: token('a') });
+    renderSetup(
+      fakeApi({
+        getRoom: vi.fn(() => Promise.resolve(summary({}))),
+        cancelRoom: vi.fn(() => Promise.resolve('forbidden' as const)),
+      }),
+    );
+    await screen.findByText('Your turn');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel game' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel it' }));
+    const row = rowFor(
+      await screen.findByText(
+        'This device no longer holds a seat in this game',
+      ),
+    );
+    // Nothing was cancelled for the opponent, so the game is not shown as
+    // cancelled, and the seat stays until the user removes the row.
+    expect(screen.queryByText('You cancelled the game')).toBeNull();
+    expect(readSeat('aaaaaaaaaaaaaaaaaaaa')).not.toBeNull();
+    expect(
+      within(row).queryByRole('button', { name: 'Cancel game' }),
+    ).toBeNull();
+    fireEvent.click(within(row).getByRole('button', { name: 'Remove' }));
+    expect(readSeat('aaaaaaaaaaaaaaaaaaaa')).toBeNull();
+  });
+
+  it('does not check a room twice while a check is still in flight', async () => {
+    writeSeat('aaaaaaaaaaaaaaaaaaaa', { side: 'white', token: token('a') });
+    const getRoom = vi.fn(() => new Promise<RoomSummary | null>(() => {}));
+    renderSetup(fakeApi({ getRoom }));
+    await screen.findByText('Checking…');
+    expect(getRoom).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 2; i += 1) {
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    }
+    expect(getRoom).toHaveBeenCalledTimes(1);
+  });
+
   it('treats a cancel the server calls gone as done', async () => {
     writeSeat('aaaaaaaaaaaaaaaaaaaa', { side: 'white', token: token('a') });
     renderSetup(
