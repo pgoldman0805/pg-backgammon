@@ -106,12 +106,14 @@ async function playTurn(page: Page): Promise<void> {
       .getByRole('button', { name: /^(Move to point|Bear off)/ })
       .first();
     if (await dest.isVisible().catch(() => false)) {
-      await dest.press('Enter');
+      // The room's echo of the previous movement can clear the selection
+      // between the visibility check and the press: a short wait, then loop.
+      await dest.press('Enter', { timeout: 2000 }).catch(() => {});
       continue;
     }
     const origin = page.getByRole('button', { name: /^Move from/ }).first();
     if (await origin.isVisible().catch(() => false)) {
-      await origin.press('Enter');
+      await origin.press('Enter', { timeout: 2000 }).catch(() => {});
       continue;
     }
     await page.waitForTimeout(100);
